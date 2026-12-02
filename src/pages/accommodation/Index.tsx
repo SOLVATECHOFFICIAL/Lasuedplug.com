@@ -36,6 +36,7 @@ import {
   haveListsDiverged,
   mergeDeltaEntities,
   resolveSyncStrategy,
+  subscribeToCacheSyncEvents,
 } from '../../lib/syncCache';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBackgroundSync } from '../../lib/useBackgroundSync';
@@ -244,6 +245,22 @@ export function AccommodationIndex() {
       }
     }, []),
   });
+
+  useEffect(() => {
+    return subscribeToCacheSyncEvents((evt) => {
+      if (evt.type === 'removed' && evt.entityKind === 'accommodation' && evt.ids.length > 0) {
+        const remSet = new Set(evt.ids);
+        setAccommodations((prev) =>
+          prev.filter((item) => !item.id || !remSet.has(item.id))
+        );
+      } else if (
+        evt.type === 'updated' &&
+        (!evt.entityKind || evt.entityKind === 'accommodation')
+      ) {
+        void loadAccommodations(true);
+      }
+    });
+  }, [loadAccommodations]);
 
   const ownerIdsForSchools = useMemo(
     () => accommodations.map((a) => a.ownerId),

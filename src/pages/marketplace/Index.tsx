@@ -54,6 +54,7 @@ import {
   haveListsDiverged,
   mergeDeltaEntities,
   resolveSyncStrategy,
+  subscribeToCacheSyncEvents,
 } from '../../lib/syncCache';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBackgroundSync } from '../../lib/useBackgroundSync';
@@ -700,6 +701,32 @@ export function MarketplaceIndex() {
       }
     }, []),
   });
+
+  useEffect(() => {
+    return subscribeToCacheSyncEvents((evt) => {
+      if (
+        evt.type === 'removed' &&
+        (evt.entityKind === 'product' || evt.entityKind === 'legacyService') &&
+        evt.ids.length > 0
+      ) {
+        const remSet = new Set(evt.ids);
+        setBrowseProducts((prev) =>
+          prev.filter((item) => !item.id || !remSet.has(item.id))
+        );
+        setTrendingProducts((prev) =>
+          prev.filter((item) => !item.id || !remSet.has(item.id))
+        );
+        setRawSearchProducts((prev) =>
+          prev.filter((item) => !item.id || !remSet.has(item.id))
+        );
+      } else if (
+        evt.type === 'updated' &&
+        (!evt.entityKind || evt.entityKind === 'product')
+      ) {
+        void loadInitialProducts();
+      }
+    });
+  }, [loadInitialProducts]);
 
   const sellerIdsForSchools = useMemo(
     () => [

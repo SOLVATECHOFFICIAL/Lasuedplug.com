@@ -21,7 +21,11 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { invalidateFastCache, invalidateFastCachePrefix } from './fastCache';
-import { invalidatePublicFeedCaches } from './syncCache';
+import {
+  broadcastCacheSyncEvent,
+  invalidatePublicFeedCaches,
+  pruneDeletedIdsFromAllCaches,
+} from './syncCache';
 import { getTimestampMillis } from './homeHelpers';
 import {
   AcademicSessionRolloverPlan,
@@ -470,8 +474,24 @@ export async function approvePendingItem(item: PendingAdminItem): Promise<void> 
         item.collectionName === 'accommodations' ? item.id : undefined,
       sellerId: item.ownerId || undefined,
     });
+    invalidateFastCachePrefix('featured_deals');
     invalidateFastCachePrefix('delivery_riders');
     invalidateFastCachePrefix('admin_stats');
+    if (item.collectionName !== 'delivery_riders') {
+      const entityKind =
+        item.collectionName === 'stores'
+          ? 'store'
+          : item.collectionName === 'accommodations'
+            ? 'accommodation'
+            : item.collectionName === 'roommate_requests'
+              ? 'roommate'
+              : 'product';
+      broadcastCacheSyncEvent({
+        type: 'updated',
+        entityKind,
+        id: item.id,
+      });
+    }
     if (item.ownerId) {
       const link =
         item.collectionName === 'delivery_riders'
@@ -520,7 +540,24 @@ export async function rejectPendingItem(item: PendingAdminItem): Promise<void> {
         item.collectionName === 'accommodations' ? item.id : undefined,
       sellerId: item.ownerId || undefined,
     });
+    invalidateFastCachePrefix('featured_deals');
     invalidateFastCachePrefix('admin_stats');
+    if (item.collectionName !== 'delivery_riders') {
+      const entityKind =
+        item.collectionName === 'stores'
+          ? 'store'
+          : item.collectionName === 'accommodations'
+            ? 'accommodation'
+            : item.collectionName === 'roommate_requests'
+              ? 'roommate'
+              : 'product';
+      pruneDeletedIdsFromAllCaches(entityKind, [item.id]);
+      broadcastCacheSyncEvent({
+        type: 'removed',
+        entityKind,
+        ids: [item.id],
+      });
+    }
     if (item.ownerId) {
       try {
         await createNotification(
@@ -637,6 +674,16 @@ export async function hideAllUserListings(uid: string): Promise<number> {
 
   const firestore = db;
   const refsToHide: DocumentReference[] = [];
+  const hiddenIdsByKind: Record<
+    'product' | 'legacyService' | 'store' | 'accommodation' | 'roommate',
+    string[]
+  > = {
+    product: [],
+    legacyService: [],
+    store: [],
+    accommodation: [],
+    roommate: [],
+  };
 
   await Promise.all(
     USER_LISTING_COLLECTIONS.map(async ({ collectionName, ownerField }) => {
@@ -645,10 +692,21 @@ export async function hideAllUserListings(uid: string): Promise<number> {
         where(ownerField, '==', cleanUid)
       );
       const snap = await getDocs(q);
+      const entityKind =
+        collectionName === 'services'
+          ? 'legacyService'
+          : collectionName === 'stores'
+            ? 'store'
+            : collectionName === 'accommodations'
+              ? 'accommodation'
+              : collectionName === 'roommate_requests'
+                ? 'roommate'
+                : 'product';
       snap.docs.forEach((docSnap) => {
         const data = docSnap.data() as { isActive?: boolean };
         if (data.isActive !== false) {
           refsToHide.push(docSnap.ref);
+          hiddenIdsByKind[entityKind].push(docSnap.id);
         }
       });
     })
@@ -662,6 +720,24 @@ export async function hideAllUserListings(uid: string): Promise<number> {
       batch.update(ref, { isActive: false });
     });
     await batch.commit();
+  }
+
+  for (const kind of [
+    'product',
+    'legacyService',
+    'store',
+    'accommodation',
+    'roommate',
+  ] as const) {
+    const ids = hiddenIdsByKind[kind];
+    if (ids.length > 0) {
+      pruneDeletedIdsFromAllCaches(kind, ids);
+      broadcastCacheSyncEvent({
+        type: 'removed',
+        entityKind: kind,
+        ids,
+      });
+    }
   }
 
   return refsToHide.length;
@@ -690,6 +766,7 @@ export async function updateUserAccountStatus(
         status: 'active',
         isBanned: false,
       });
+      broadcastCacheSyncEvent({ type: 'updated' });
     }
     invalidatePublicFeedCaches({ sellerId: cleanUid });
     invalidateFastCache(`seller_public_user:${cleanUid}`);
@@ -819,6 +896,7 @@ export async function updateUserAccountTypeAdmin(
     invalidateFastCachePrefix('mkt_');
     invalidateFastCachePrefix('services_');
     invalidateFastCachePrefix('seller_profile:');
+    broadcastCacheSyncEvent({ type: 'updated' });
   } catch (err) {
     throw mapAdminError(err, 'Failed to update user account type.');
   }
@@ -1013,6 +1091,12 @@ export async function updateUserProfileAdmin(
     invalidateFastCache(`seller_public_user:${cleanUid}`);
     invalidateFastCache(`user_trust:${cleanUid}`);
     invalidateFastCache(`user_trust_v2:${cleanUid}`);
+    broadcastCacheSyncEvent({
+      type: 'avatar-updated',
+      uid: cleanUid,
+      url: cleanProfilePic,
+    });
+    broadcastCacheSyncEvent({ type: 'updated' });
   } catch (err) {
     throw mapAdminError(err, 'Failed to save user profile overrides.');
   }
@@ -1305,6 +1389,23 @@ export async function deleteReportTargetAndResolve(
         storeId: report.targetType === 'store' ? report.targetId : undefined,
         accommodationId:
           report.targetType === 'accommodation' ? report.targetId : undefined,
+      });
+      invalidateFastCachePrefix('featured_deals');
+      const entityKind =
+        report.targetType === 'store'
+          ? 'store'
+          : report.targetType === 'accommodation'
+            ? 'accommodation'
+            : report.targetType === 'roommate_request'
+              ? 'roommate'
+              : targetCollection === 'services'
+                ? 'legacyService'
+                : 'product';
+      pruneDeletedIdsFromAllCaches(entityKind, [report.targetId]);
+      broadcastCacheSyncEvent({
+        type: 'removed',
+        entityKind,
+        ids: [report.targetId],
       });
     }
 

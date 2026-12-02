@@ -2,6 +2,7 @@ export interface FirebaseEnvValues {
   VITE_FIREBASE_API_KEY?: string;
   VITE_FIREBASE_AUTH_DOMAIN?: string;
   VITE_FIREBASE_PROJECT_ID?: string;
+  VITE_FIREBASE_STORAGE_BUCKET?: string;
   VITE_FIREBASE_MESSAGING_SENDER_ID?: string;
   VITE_FIREBASE_APP_ID?: string;
 }
@@ -26,6 +27,7 @@ export function buildFirebaseConfig(env: FirebaseEnvValues) {
     apiKey: env.VITE_FIREBASE_API_KEY?.trim() ?? '',
     authDomain: env.VITE_FIREBASE_AUTH_DOMAIN?.trim() ?? '',
     projectId: env.VITE_FIREBASE_PROJECT_ID?.trim() ?? '',
+    storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET?.trim() ?? '',
     messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID?.trim() ?? '',
     appId: env.VITE_FIREBASE_APP_ID?.trim() ?? '',
   };

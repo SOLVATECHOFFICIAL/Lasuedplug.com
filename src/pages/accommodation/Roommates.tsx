@@ -62,6 +62,7 @@ import {
   haveListsDiverged,
   mergeDeltaEntities,
   resolveSyncStrategy,
+  subscribeToCacheSyncEvents,
 } from '../../lib/syncCache';
 import { useBackgroundSync } from '../../lib/useBackgroundSync';
 import { useSellerSchools } from '../../lib/useSellerSchools';
@@ -444,6 +445,25 @@ export function Roommates() {
       }
     }, []),
   });
+
+  useEffect(() => {
+    return subscribeToCacheSyncEvents((evt) => {
+      if (evt.type === 'removed' && evt.entityKind === 'roommate' && evt.ids.length > 0) {
+        const remSet = new Set(evt.ids);
+        setRequests((prev) =>
+          prev.filter((item) => !item.id || !remSet.has(item.id))
+        );
+        if (selectedRequestRef.current?.id && remSet.has(selectedRequestRef.current.id)) {
+          setSelectedRequest(null);
+        }
+      } else if (
+        evt.type === 'updated' &&
+        (!evt.entityKind || evt.entityKind === 'roommate')
+      ) {
+        void loadRequests(true);
+      }
+    });
+  }, [loadRequests]);
 
   useEffect(() => {
     if (profile?.phone && !whatsappNumber) {

@@ -58,6 +58,7 @@ import {
   getMixedFeedItemSignature,
   haveListsDiverged,
   resolveSyncStrategy,
+  subscribeToCacheSyncEvents,
 } from '../lib/syncCache';
 import { useBackgroundSync } from '../lib/useBackgroundSync';
 import { warmUserProfilePics } from '../lib/userAvatarCache';
@@ -440,6 +441,14 @@ export function Home() {
         limitPerCollection: 40,
       });
 
+      if (result.changed || reason === 'resume' || (tickIndex > 0 && tickIndex % 12 === 0)) {
+        void fetchActiveFeaturedDeals({ force: true })
+          .then((deals) => {
+            setFeaturedDeals(deals);
+          })
+          .catch(() => {});
+      }
+
       if (!result.changed) {
         return;
       }
@@ -536,6 +545,48 @@ export function Home() {
       }
     }, []),
   });
+
+  useEffect(() => {
+    return subscribeToCacheSyncEvents((evt) => {
+      if (evt.type === 'removed' && evt.ids.length > 0) {
+        const remSet = new Set(evt.ids);
+        const matchesRemoved = (item: MixedFeedItem) => {
+          if (!remSet.has(item.id)) return false;
+          if (evt.entityKind === 'store') return item._type === 'store';
+          if (evt.entityKind === 'accommodation') {
+            return item._type === 'accommodation';
+          }
+          if (evt.entityKind === 'legacyService') {
+            return item._type === 'service' && Boolean(item.service && !item.product);
+          }
+          if (evt.entityKind === 'product') {
+            return item._type === 'item' || (item._type === 'service' && Boolean(item.product));
+          }
+          return false;
+        };
+        setMixedItems((prev) => prev.filter((item) => !matchesRemoved(item)));
+        setTrendingItems((prev) => prev.filter((item) => !matchesRemoved(item)));
+        setFeaturedDeals((prev) =>
+          prev.filter((deal) => {
+            if (!remSet.has(deal.id)) return true;
+            if (evt.entityKind === 'store') return deal.kind !== 'store';
+            if (evt.entityKind === 'accommodation') {
+              return deal.kind !== 'accommodation';
+            }
+            if (evt.entityKind === 'product') return deal.kind !== 'product';
+            return true;
+          })
+        );
+      } else if (evt.type === 'updated') {
+        void loadFeeds(true);
+        void fetchActiveFeaturedDeals({ force: true })
+          .then((deals) => {
+            setFeaturedDeals(deals);
+          })
+          .catch(() => {});
+      }
+    });
+  }, [loadFeeds]);
 
   const handleSortTabChange = async (nextMode: HomeSortMode) => {
     setSortMode(nextMode);

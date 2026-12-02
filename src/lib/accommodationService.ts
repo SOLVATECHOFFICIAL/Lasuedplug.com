@@ -24,8 +24,10 @@ import {
 import { getTimestampMillis } from './homeHelpers';
 import { warmImages } from './imageCache';
 import {
+  broadcastCacheSyncEvent,
   invalidatePublicFeedCaches,
   primeAccommodationIntoCache,
+  pruneDeletedIdsFromAllCaches,
   shouldSkipDetailNetworkFetch,
 } from './syncCache';
 import {
@@ -293,6 +295,11 @@ export async function createAccommodation(
     invalidateFastCachePrefix('seller_dash:');
     if (isApproved) {
       invalidatePublicFeedCaches({ accommodationId: newDocRef.id });
+      broadcastCacheSyncEvent({
+        type: 'updated',
+        entityKind: 'accommodation',
+        id: newDocRef.id,
+      });
     }
     return newDocRef.id;
   } catch (err) {
@@ -306,6 +313,11 @@ export async function createAccommodation(
         invalidateFastCachePrefix('seller_dash:');
         if (isApproved) {
           invalidatePublicFeedCaches({ accommodationId: newDocRef.id });
+          broadcastCacheSyncEvent({
+            type: 'updated',
+            entityKind: 'accommodation',
+            id: newDocRef.id,
+          });
         }
         return newDocRef.id;
       }
@@ -314,6 +326,11 @@ export async function createAccommodation(
       invalidateFastCachePrefix('seller_dash:');
       if (isApproved) {
         invalidatePublicFeedCaches({ accommodationId: fallbackRef.id });
+        broadcastCacheSyncEvent({
+          type: 'updated',
+          entityKind: 'accommodation',
+          id: fallbackRef.id,
+        });
       }
       return fallbackRef.id;
     }
@@ -473,6 +490,11 @@ export async function createRoommateRequest(
     invalidateFastCachePrefix('seller_dash:');
     if (isApproved) {
       invalidatePublicFeedCaches();
+      broadcastCacheSyncEvent({
+        type: 'updated',
+        entityKind: 'roommate',
+        id: newDocRef.id,
+      });
     }
     return newDocRef.id;
   } catch (err) {
@@ -486,6 +508,11 @@ export async function createRoommateRequest(
         invalidateFastCachePrefix('seller_dash:');
         if (isApproved) {
           invalidatePublicFeedCaches();
+          broadcastCacheSyncEvent({
+            type: 'updated',
+            entityKind: 'roommate',
+            id: newDocRef.id,
+          });
         }
         return newDocRef.id;
       }
@@ -494,6 +521,11 @@ export async function createRoommateRequest(
       invalidateFastCachePrefix('seller_dash:');
       if (isApproved) {
         invalidatePublicFeedCaches();
+        broadcastCacheSyncEvent({
+          type: 'updated',
+          entityKind: 'roommate',
+          id: fallbackRef.id,
+        });
       }
       return fallbackRef.id;
     }
@@ -523,13 +555,28 @@ export async function updateAccommodation(
   if (!id.trim()) {
     throw new Error('Accommodation ID is missing.');
   }
-  await updateDoc(doc(db, 'accommodations', id.trim()), {
+  const cleanId = id.trim();
+  await updateDoc(doc(db, 'accommodations', cleanId), {
     ...payload,
     updatedAt: serverTimestamp(),
   });
   invalidateFastCachePrefix('seller_dash:');
   invalidateFastCachePrefix('featured_deals');
-  invalidatePublicFeedCaches({ accommodationId: id.trim() });
+  invalidatePublicFeedCaches({ accommodationId: cleanId });
+  if (payload.isApproved === false) {
+    pruneDeletedIdsFromAllCaches('accommodation', [cleanId]);
+    broadcastCacheSyncEvent({
+      type: 'removed',
+      entityKind: 'accommodation',
+      ids: [cleanId],
+    });
+  } else {
+    broadcastCacheSyncEvent({
+      type: 'updated',
+      entityKind: 'accommodation',
+      id: cleanId,
+    });
+  }
 }
 
 export async function toggleAccommodationStatus(
@@ -543,6 +590,7 @@ export async function toggleAccommodationStatus(
   if (!id.trim()) {
     throw new Error('Accommodation ID is missing.');
   }
+  const cleanId = id.trim();
   const updates: Record<string, unknown> = {
     status: nextStatus,
     isActive: nextStatus === 'active',
@@ -551,10 +599,24 @@ export async function toggleAccommodationStatus(
   if (typeof isApproved === 'boolean') {
     updates.isApproved = isApproved;
   }
-  await updateDoc(doc(db, 'accommodations', id.trim()), updates);
+  await updateDoc(doc(db, 'accommodations', cleanId), updates);
   invalidateFastCachePrefix('seller_dash:');
   invalidateFastCachePrefix('featured_deals');
-  invalidatePublicFeedCaches({ accommodationId: id.trim() });
+  invalidatePublicFeedCaches({ accommodationId: cleanId });
+  if (nextStatus !== 'active' || isApproved === false) {
+    pruneDeletedIdsFromAllCaches('accommodation', [cleanId]);
+    broadcastCacheSyncEvent({
+      type: 'removed',
+      entityKind: 'accommodation',
+      ids: [cleanId],
+    });
+  } else {
+    broadcastCacheSyncEvent({
+      type: 'updated',
+      entityKind: 'accommodation',
+      id: cleanId,
+    });
+  }
 }
 
 export async function getOwnerRoommateById(
@@ -581,12 +643,27 @@ export async function updateRoommateRequest(
   if (!id.trim()) {
     throw new Error('Roommate request ID is missing.');
   }
-  await updateDoc(doc(db, 'roommate_requests', id.trim()), {
+  const cleanId = id.trim();
+  await updateDoc(doc(db, 'roommate_requests', cleanId), {
     ...payload,
     updatedAt: serverTimestamp(),
   });
   invalidateFastCachePrefix('seller_dash:');
   invalidatePublicFeedCaches();
+  if (payload.isApproved === false) {
+    pruneDeletedIdsFromAllCaches('roommate', [cleanId]);
+    broadcastCacheSyncEvent({
+      type: 'removed',
+      entityKind: 'roommate',
+      ids: [cleanId],
+    });
+  } else {
+    broadcastCacheSyncEvent({
+      type: 'updated',
+      entityKind: 'roommate',
+      id: cleanId,
+    });
+  }
 }
 
 export async function toggleRoommateStatus(
@@ -600,6 +677,7 @@ export async function toggleRoommateStatus(
   if (!id.trim()) {
     throw new Error('Roommate request ID is missing.');
   }
+  const cleanId = id.trim();
   const updates: Record<string, unknown> = {
     status: nextStatus,
     isActive: nextStatus === 'active',
@@ -608,7 +686,21 @@ export async function toggleRoommateStatus(
   if (typeof isApproved === 'boolean') {
     updates.isApproved = isApproved;
   }
-  await updateDoc(doc(db, 'roommate_requests', id.trim()), updates);
+  await updateDoc(doc(db, 'roommate_requests', cleanId), updates);
   invalidateFastCachePrefix('seller_dash:');
   invalidatePublicFeedCaches();
+  if (nextStatus !== 'active' || isApproved === false) {
+    pruneDeletedIdsFromAllCaches('roommate', [cleanId]);
+    broadcastCacheSyncEvent({
+      type: 'removed',
+      entityKind: 'roommate',
+      ids: [cleanId],
+    });
+  } else {
+    broadcastCacheSyncEvent({
+      type: 'updated',
+      entityKind: 'roommate',
+      id: cleanId,
+    });
+  }
 }

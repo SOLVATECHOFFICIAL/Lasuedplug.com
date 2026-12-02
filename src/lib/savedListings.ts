@@ -111,3 +111,40 @@ export function removeSavedListing(
   }
   return updated;
 }
+
+export function removeSavedListingsIds(
+  ids: ReadonlyArray<string>,
+  type?: MixedFeedType
+): SavedListingItem[] {
+  const existing = getSavedListings();
+  if (ids.length === 0 || existing.length === 0) {
+    return existing;
+  }
+  const removeSet = new Set(ids.map((id) => id.trim()).filter(Boolean));
+  if (removeSet.size === 0) {
+    return existing;
+  }
+  const updated = existing.filter((entry) => {
+    if (!removeSet.has(entry.id)) return true;
+    if (type && entry._type !== type) return true;
+    return false;
+  });
+  if (updated.length !== existing.length) {
+    writeSavedListings(updated);
+  }
+  return updated;
+}
+
+export function clearSavedListingsByType(
+  type: MixedFeedType
+): SavedListingItem[] {
+  const existing = getSavedListings();
+  if (existing.length === 0) {
+    return existing;
+  }
+  const updated = existing.filter((entry) => entry._type !== type);
+  if (updated.length !== existing.length) {
+    writeSavedListings(updated);
+  }
+  return updated;
+}

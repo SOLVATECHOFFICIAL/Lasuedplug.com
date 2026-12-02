@@ -24,9 +24,11 @@ import {
 import { getTimestampMillis } from './homeHelpers';
 import { warmImages } from './imageCache';
 import {
+  broadcastCacheSyncEvent,
   invalidatePublicFeedCaches,
   primeProductIntoCache,
   primeStoreIntoCache,
+  pruneDeletedIdsFromAllCaches,
   shouldSkipDetailNetworkFetch,
 } from './syncCache';
 import { Product, Store } from '../types';
@@ -346,6 +348,11 @@ export async function createStore(
     invalidateFastCachePrefix('seller_dash:');
     if (isApproved) {
       invalidatePublicFeedCaches({ storeId: docRef.id });
+      broadcastCacheSyncEvent({
+        type: 'updated',
+        entityKind: 'store',
+        id: docRef.id,
+      });
     }
     return {
       id: docRef.id,
@@ -369,6 +376,11 @@ export async function createStore(
           invalidateFastCachePrefix('seller_dash:');
           if (isApproved) {
             invalidatePublicFeedCaches({ storeId: docRef.id });
+            broadcastCacheSyncEvent({
+              type: 'updated',
+              entityKind: 'store',
+              id: docRef.id,
+            });
           }
           return {
             id: docRef.id,
@@ -388,6 +400,11 @@ export async function createStore(
       invalidateFastCachePrefix('seller_dash:');
       if (isApproved) {
         invalidatePublicFeedCaches({ storeId: freshRef.id });
+        broadcastCacheSyncEvent({
+          type: 'updated',
+          entityKind: 'store',
+          id: freshRef.id,
+        });
       }
       return {
         id: freshRef.id,
@@ -416,6 +433,13 @@ export async function deleteStore(storeId: string): Promise<void> {
     await deleteDoc(doc(db, 'stores', storeId));
     invalidatePublicFeedCaches({ storeId });
     invalidateFastCachePrefix('seller_dash:');
+    invalidateFastCachePrefix('featured_deals');
+    pruneDeletedIdsFromAllCaches('store', [storeId]);
+    broadcastCacheSyncEvent({
+      type: 'removed',
+      entityKind: 'store',
+      ids: [storeId],
+    });
   } catch (err) {
     throw mapStoreFirestoreError(err, 'Failed to delete store.');
   }
@@ -433,13 +457,28 @@ export async function updateStore(
   }
 
   try {
-    await updateDoc(doc(db, 'stores', storeId.trim()), {
+    const cleanId = storeId.trim();
+    await updateDoc(doc(db, 'stores', cleanId), {
       ...payload,
       updatedAt: serverTimestamp(),
     });
-    invalidatePublicFeedCaches({ storeId: storeId.trim() });
+    invalidatePublicFeedCaches({ storeId: cleanId });
     invalidateFastCachePrefix('seller_dash:');
     invalidateFastCachePrefix('featured_deals');
+    if (payload.isApproved === false) {
+      pruneDeletedIdsFromAllCaches('store', [cleanId]);
+      broadcastCacheSyncEvent({
+        type: 'removed',
+        entityKind: 'store',
+        ids: [cleanId],
+      });
+    } else {
+      broadcastCacheSyncEvent({
+        type: 'updated',
+        entityKind: 'store',
+        id: cleanId,
+      });
+    }
   } catch (err) {
     throw mapStoreFirestoreError(err, 'Failed to update store details.');
   }
@@ -457,6 +496,7 @@ export async function toggleStoreStatus(
     throw new Error('Store ID is missing.');
   }
 
+  const cleanId = storeId.trim();
   const updates: Record<string, unknown> = {
     status: nextStatus,
     isActive: nextStatus === 'active',
@@ -467,10 +507,24 @@ export async function toggleStoreStatus(
   }
 
   try {
-    await updateDoc(doc(db, 'stores', storeId.trim()), updates);
-    invalidatePublicFeedCaches({ storeId: storeId.trim() });
+    await updateDoc(doc(db, 'stores', cleanId), updates);
+    invalidatePublicFeedCaches({ storeId: cleanId });
     invalidateFastCachePrefix('seller_dash:');
     invalidateFastCachePrefix('featured_deals');
+    if (nextStatus !== 'active' || isApproved === false) {
+      pruneDeletedIdsFromAllCaches('store', [cleanId]);
+      broadcastCacheSyncEvent({
+        type: 'removed',
+        entityKind: 'store',
+        ids: [cleanId],
+      });
+    } else {
+      broadcastCacheSyncEvent({
+        type: 'updated',
+        entityKind: 'store',
+        id: cleanId,
+      });
+    }
   } catch (err) {
     throw mapStoreFirestoreError(err, 'Failed to update store visibility.');
   }

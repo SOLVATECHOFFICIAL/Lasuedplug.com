@@ -1,5 +1,5 @@
-const CACHE_NAME = 'epemarketplug-static-v6';
-const IMAGE_CACHE_NAME = 'epemarketplug-images-v2';
+const CACHE_NAME = 'epemarketplug-static-v7';
+const IMAGE_CACHE_NAME = 'epemarketplug-images-v3';
 const MAX_IMAGE_CACHE_ENTRIES = 500;
 
 const APP_SHELL_ASSETS = [
@@ -89,26 +89,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Persistent Cache-First strategy for all listing & UI images (same-origin + Cloudinary/Firebase Storage)
+  // Stale-while-revalidate for all listing & UI images so cached images load instantly
+  // while updated images from websites/CDNs refresh automatically in the background
   if (isCacheableImageRequest(request, url)) {
     event.respondWith(
       caches.open(IMAGE_CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(request);
+        const networkFetch = fetch(request)
+          .then((response) => {
+            if (response && (response.ok || response.type === 'opaque')) {
+              void cache
+                .put(request, response.clone())
+                .then(() => trimImageCacheIfNeeded(cache));
+            }
+            return response;
+          })
+          .catch(() => cached || Response.error());
+
         if (cached) {
+          event.waitUntil(networkFetch.catch(() => undefined));
           return cached;
         }
-        try {
-          const response = await fetch(request);
-          if (
-            response &&
-            (response.ok || response.type === 'opaque')
-          ) {
-            void cache.put(request, response.clone()).then(() => trimImageCacheIfNeeded(cache));
-          }
-          return response;
-        } catch {
-          return cached || Response.error();
-        }
+        return networkFetch;
       })
     );
     return;

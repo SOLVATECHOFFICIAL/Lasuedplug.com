@@ -33,9 +33,11 @@ import {
 } from './marketplaceHelpers';
 import { getUserStores } from './storeService';
 import {
+  broadcastCacheSyncEvent,
   DETAIL_FRESH_MS,
   invalidatePublicFeedCaches,
   primeProductIntoCache,
+  pruneDeletedIdsFromAllCaches,
 } from './syncCache';
 import { primeUserProfilePic } from './userAvatarCache';
 import {
@@ -269,8 +271,23 @@ export async function markSellerListingSoldOne(
     invalidateFastCachePrefix('home_');
     invalidateFastCachePrefix('mkt_');
     invalidateFastCachePrefix('services_');
+    invalidateFastCachePrefix('featured_deals');
     invalidateFastCachePrefix('seller_dash:');
     invalidateFastCachePrefix(`product:${listing.id}`);
+    if (nextState.isActive === false) {
+      pruneDeletedIdsFromAllCaches('product', [listing.id]);
+      broadcastCacheSyncEvent({
+        type: 'removed',
+        entityKind: 'product',
+        ids: [listing.id],
+      });
+    } else {
+      broadcastCacheSyncEvent({
+        type: 'updated',
+        entityKind: 'product',
+        id: listing.id,
+      });
+    }
     return nextState;
   } catch (err) {
     throw mapFirestoreError(err, 'Failed to update stock count.');
@@ -298,8 +315,23 @@ export async function toggleSellerListingActive(
     invalidateFastCachePrefix('home_');
     invalidateFastCachePrefix('mkt_');
     invalidateFastCachePrefix('services_');
+    invalidateFastCachePrefix('featured_deals');
     invalidateFastCachePrefix('seller_dash:');
     invalidateFastCachePrefix(`product:${listing.id}`);
+    if (!nextState.isActive) {
+      pruneDeletedIdsFromAllCaches('product', [listing.id]);
+      broadcastCacheSyncEvent({
+        type: 'removed',
+        entityKind: 'product',
+        ids: [listing.id],
+      });
+    } else {
+      broadcastCacheSyncEvent({
+        type: 'updated',
+        entityKind: 'product',
+        id: listing.id,
+      });
+    }
     return nextState;
   } catch (err) {
     throw mapFirestoreError(err, 'Failed to update listing visibility.');
@@ -319,8 +351,16 @@ export async function deleteSellerListing(productId: string): Promise<void> {
     invalidateFastCachePrefix('home_');
     invalidateFastCachePrefix('mkt_');
     invalidateFastCachePrefix('services_');
+    invalidateFastCachePrefix('featured_deals');
     invalidateFastCachePrefix('seller_dash:');
     invalidateFastCachePrefix(`product:${productId}`);
+    pruneDeletedIdsFromAllCaches('product', [productId]);
+    pruneDeletedIdsFromAllCaches('legacyService', [productId]);
+    broadcastCacheSyncEvent({
+      type: 'removed',
+      entityKind: 'product',
+      ids: [productId],
+    });
   } catch (err) {
     throw mapFirestoreError(err, 'Failed to delete listing.');
   }
@@ -345,7 +385,22 @@ export async function deleteUnifiedSellerListing(
     invalidateFastCachePrefix('accommodations_');
     invalidateFastCachePrefix('roommates_');
     invalidateFastCachePrefix('approved_stores');
+    invalidateFastCachePrefix('featured_deals');
     invalidateFastCachePrefix('seller_dash:');
+    const entityKind =
+      collectionName === 'stores'
+        ? 'store'
+        : collectionName === 'accommodations'
+          ? 'accommodation'
+          : collectionName === 'roommate_requests'
+            ? 'roommate'
+            : 'product';
+    pruneDeletedIdsFromAllCaches(entityKind, [id]);
+    broadcastCacheSyncEvent({
+      type: 'removed',
+      entityKind,
+      ids: [id],
+    });
   } catch (err) {
     throw mapFirestoreError(err, 'Failed to delete item.');
   }
@@ -399,6 +454,20 @@ export async function updateSellerListing(
     invalidateFastCachePrefix('featured_deals');
     invalidateFastCachePrefix('seller_dash:');
     invalidateFastCachePrefix(`product:${productId}`);
+    if (input.isApproved !== true) {
+      pruneDeletedIdsFromAllCaches('product', [productId]);
+      broadcastCacheSyncEvent({
+        type: 'removed',
+        entityKind: 'product',
+        ids: [productId],
+      });
+    } else {
+      broadcastCacheSyncEvent({
+        type: 'updated',
+        entityKind: 'product',
+        id: productId,
+      });
+    }
 
     if (input.isApproved === true && alertContext?.sellerId) {
       if (
@@ -473,6 +542,21 @@ export async function relistUnifiedSellerListing(
     });
     invalidateFastCachePrefix('seller_dash:');
     invalidateFastCachePrefix('featured_deals');
+    const relistEntityKind =
+      item.collectionName === 'stores'
+        ? 'store'
+        : item.collectionName === 'accommodations'
+          ? 'accommodation'
+          : item.collectionName === 'roommate_requests'
+            ? 'roommate'
+            : 'product';
+    if (isApproved === true) {
+      broadcastCacheSyncEvent({
+        type: 'updated',
+        entityKind: relistEntityKind,
+        id: item.id,
+      });
+    }
 
     if (
       isApproved &&

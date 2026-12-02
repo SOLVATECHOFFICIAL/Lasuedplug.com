@@ -14,6 +14,10 @@ import {
   clearRecentlyViewedByType,
   removeRecentlyViewedIds,
 } from './recentlyViewed';
+import {
+  clearSavedListingsByType,
+  removeSavedListingsIds,
+} from './savedListings';
 import { getListingAdType } from './marketplaceHelpers';
 import { MixedFeedItem } from './trendingHelpers';
 import {
@@ -646,6 +650,9 @@ export function pruneDeletedIdsFromAllCaches(
 
     removeRecentlyViewedIds(cleanIds, 'item');
     removeRecentlyViewedIds(cleanIds, 'service');
+    removeSavedListingsIds(cleanIds, 'item');
+    removeSavedListingsIds(cleanIds, 'service');
+    pruneFeaturedDealsByIds(removeSet, 'product');
     return;
   }
 
@@ -670,6 +677,8 @@ export function pruneDeletedIdsFromAllCaches(
       }
     }
     removeRecentlyViewedIds(cleanIds, 'store');
+    removeSavedListingsIds(cleanIds, 'store');
+    pruneFeaturedDealsByIds(removeSet, 'store');
     return;
   }
 
@@ -697,6 +706,8 @@ export function pruneDeletedIdsFromAllCaches(
       }
     }
     removeRecentlyViewedIds(cleanIds, 'accommodation');
+    removeSavedListingsIds(cleanIds, 'accommodation');
+    pruneFeaturedDealsByIds(removeSet, 'accommodation');
     return;
   }
 
@@ -706,6 +717,29 @@ export function pruneDeletedIdsFromAllCaches(
       removeSet,
       24
     );
+  }
+}
+
+function pruneFeaturedDealsByIds(
+  removeSet: ReadonlySet<string>,
+  kind: 'product' | 'store' | 'accommodation'
+): void {
+  const env = getFastCacheEnvelope<Array<{ id?: string; kind?: string }>>(
+    'featured_deals:active',
+    0
+  );
+  if (!env || !Array.isArray(env.data) || env.data.length === 0) {
+    return;
+  }
+  const filtered = env.data.filter(
+    (deal) => !(deal.kind === kind && deal.id && removeSet.has(deal.id))
+  );
+  if (filtered.length !== env.data.length) {
+    setFastCache('featured_deals:active', filtered, {
+      idbOnly: true,
+      syncedAt: env.syncedAt,
+      fullSyncAt: env.fullSyncAt,
+    });
   }
 }
 
@@ -727,6 +761,7 @@ export function clearCollectionFromAllCaches(
     }
     setFastCache('mkt_all_items', [], { idbOnly: true, isFull: true });
     clearRecentlyViewedByType('item');
+    clearSavedListingsByType('item');
   }
 
   if (scope === 'products_all' || scope === 'products_service') {
@@ -790,6 +825,8 @@ export function clearCollectionFromAllCaches(
     if (scope === 'products_all') {
       invalidateFastCachePrefix('product:');
       clearRecentlyViewedByType('service');
+      clearSavedListingsByType('service');
+      invalidateFastCachePrefix('featured_deals');
     } else if (scope === 'products_item' || scope === 'products_service') {
       const targetAd = scope === 'products_item' ? 'item' : 'service';
       for (const pKey of getFastCacheKeysWithPrefix('product:')) {
@@ -800,7 +837,9 @@ export function clearCollectionFromAllCaches(
       }
       if (scope === 'products_service') {
         clearRecentlyViewedByType('service');
+        clearSavedListingsByType('service');
       }
+      invalidateFastCachePrefix('featured_deals');
     }
 
     for (const feedKey of ['home_mixed_feed', 'home_trending_feed'] as const) {
@@ -836,6 +875,7 @@ export function clearCollectionFromAllCaches(
   if (scope === 'stores') {
     invalidateFastCachePrefix('store:');
     invalidateFastCachePrefix('store_profile:');
+    invalidateFastCachePrefix('featured_deals');
     setFastCache('approved_stores', [], { localData: [], isFull: true });
     const homeEnv = getFastCacheEnvelope<MixedFeedItem[]>('home_mixed_feed', 0);
     if (homeEnv && Array.isArray(homeEnv.data)) {
@@ -846,11 +886,13 @@ export function clearCollectionFromAllCaches(
       });
     }
     clearRecentlyViewedByType('store');
+    clearSavedListingsByType('store');
     return;
   }
 
   if (scope === 'accommodations') {
     invalidateFastCachePrefix('accommodation:');
+    invalidateFastCachePrefix('featured_deals');
     setFastCache('accommodations_feed', [], { localData: [], isFull: true });
     const homeEnv = getFastCacheEnvelope<MixedFeedItem[]>('home_mixed_feed', 0);
     if (homeEnv && Array.isArray(homeEnv.data)) {
@@ -865,11 +907,122 @@ export function clearCollectionFromAllCaches(
       });
     }
     clearRecentlyViewedByType('accommodation');
+    clearSavedListingsByType('accommodation');
     return;
   }
 
   if (scope === 'roommates') {
     setFastCache('roommates_feed', [], { localData: [], isFull: true });
   }
+}
+
+export type CacheSyncEvent =
+  | {
+      type: 'removed';
+      entityKind: 'product' | 'legacyService' | 'store' | 'accommodation' | 'roommate';
+      ids: string[];
+    }
+  | {
+      type: 'updated';
+      entityKind?: 'product' | 'legacyService' | 'store' | 'accommodation' | 'roommate';
+      id?: string;
+    }
+  | {
+      type: 'avatar-updated';
+      uid: string;
+      url: string;
+    };
+
+const SYNC_CHANNEL_NAME = 'epemarketplug_sync_v1';
+const SYNC_WINDOW_EVENT = 'epemarketplug:sync';
+const SYNC_STORAGE_KEY = 'epemarketplug_sync_ping';
+
+export function broadcastCacheSyncEvent(event: CacheSyncEvent): void {
+  if (typeof window === 'undefined') return;
+
+  try {
+    window.dispatchEvent(
+      new CustomEvent<CacheSyncEvent>(SYNC_WINDOW_EVENT, { detail: event })
+    );
+  } catch {
+    // Ignore
+  }
+
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel(SYNC_CHANNEL_NAME);
+      ch.postMessage(event);
+      ch.close();
+    }
+  } catch {
+    // Ignore BroadcastChannel errors
+  }
+
+  try {
+    if (window.localStorage) {
+      window.localStorage.setItem(
+        SYNC_STORAGE_KEY,
+        JSON.stringify({ event, ts: Date.now() })
+      );
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function subscribeToCacheSyncEvents(
+  handler: (event: CacheSyncEvent) => void
+): () => void {
+  if (typeof window === 'undefined') {
+    return () => {};
+  }
+
+  const handleWindowEvent = (evt: Event) => {
+    const custom = evt as CustomEvent<CacheSyncEvent>;
+    if (custom.detail) {
+      handler(custom.detail);
+    }
+  };
+
+  const handleStorageEvent = (evt: StorageEvent) => {
+    if (evt.key !== SYNC_STORAGE_KEY || !evt.newValue) return;
+    try {
+      const parsed = JSON.parse(evt.newValue) as { event?: CacheSyncEvent };
+      if (parsed?.event) {
+        handler(parsed.event);
+      }
+    } catch {
+      // Ignore malformed payload
+    }
+  };
+
+  let channel: BroadcastChannel | null = null;
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+      channel.onmessage = (msg) => {
+        if (msg?.data) {
+          handler(msg.data as CacheSyncEvent);
+        }
+      };
+    }
+  } catch {
+    channel = null;
+  }
+
+  window.addEventListener(SYNC_WINDOW_EVENT, handleWindowEvent);
+  window.addEventListener('storage', handleStorageEvent);
+
+  return () => {
+    window.removeEventListener(SYNC_WINDOW_EVENT, handleWindowEvent);
+    window.removeEventListener('storage', handleStorageEvent);
+    if (channel) {
+      try {
+        channel.close();
+      } catch {
+        // Ignore
+      }
+    }
+  };
 }
 

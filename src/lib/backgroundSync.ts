@@ -268,7 +268,7 @@ async function evaluateSliceNeedsSync(options: {
     };
   }
 
-  const deepInterval = options.deepVerifyEveryTicks ?? 24;
+  const deepInterval = options.deepVerifyEveryTicks ?? 12;
   if (deepInterval > 0 && options.tickIndex > 0 && options.tickIndex % deepInterval === 0) {
     return {
       shouldPurgeZero: false,
@@ -414,7 +414,7 @@ export async function reconcileMarketplaceBrowseSlice(options: {
     checkHeadOnThisTick:
       Boolean(options.forceHeadCheck) ||
       options.tickIndex === 0 ||
-      options.tickIndex % 4 === 0,
+      options.tickIndex % 3 === 0,
   });
 
   if (decision.shouldPurgeZero) {
@@ -636,7 +636,7 @@ export async function reconcileServicesAndStoresSlices(options: {
   const checkHead =
     Boolean(options.forceHeadCheck) ||
     options.tickIndex === 0 ||
-    options.tickIndex % 4 === 0;
+    options.tickIndex % 3 === 0;
 
   const cachedProdNonSeed = options.cachedProductServices.filter(
     (p) => p.id && !isSyntheticSeedId(p.id)
@@ -923,7 +923,7 @@ export async function reconcileAccommodationsSlice(options: {
     checkHeadOnThisTick:
       Boolean(options.forceHeadCheck) ||
       options.tickIndex === 0 ||
-      options.tickIndex % 4 === 0,
+      options.tickIndex % 3 === 0,
   });
 
   if (decision.shouldPurgeZero) {
@@ -1040,7 +1040,7 @@ export async function reconcileRoommatesSlice(options: {
     checkHeadOnThisTick:
       Boolean(options.forceHeadCheck) ||
       options.tickIndex === 0 ||
-      options.tickIndex % 4 === 0,
+      options.tickIndex % 3 === 0,
   });
 
   if (decision.shouldPurgeZero) {
@@ -1150,7 +1150,7 @@ export async function reconcileHomeMixedFeed(options: {
   const checkHead =
     Boolean(options.forceHeadCheck) ||
     options.tickIndex === 0 ||
-    options.tickIndex % 4 === 0;
+    options.tickIndex % 3 === 0;
 
   const cachedProducts: Product[] = [];
   const cachedLegacyServices: Service[] = [];
@@ -1477,7 +1477,12 @@ export async function reconcileHomeMixedFeed(options: {
     await Promise.all(fetches);
   }
 
-  if (!anyChanged) {
+  const shouldRefreshTrustAndAvatars =
+    anyChanged ||
+    Boolean(options.forceHeadCheck) ||
+    (options.tickIndex > 0 && options.tickIndex % 12 === 0);
+
+  if (!anyChanged && !shouldRefreshTrustAndAvatars) {
     return {
       changed: false,
       items: [...options.cachedMixed],
@@ -1501,7 +1506,43 @@ export async function reconcileHomeMixedFeed(options: {
     ...nextAcc.map((a) => a.ownerId),
   ];
 
-  const userTrustMap = await fetchPublicUserTrustMap(sellerIds);
+  const userTrustMap = await fetchPublicUserTrustMap(
+    sellerIds,
+    shouldRefreshTrustAndAvatars
+  );
+
+  if (!anyChanged) {
+    const refreshedItems = options.cachedMixed.map((item) => {
+      const trust = userTrustMap[item.sellerId];
+      if (!trust) return item;
+      if (
+        item.isVerified === trust.isVerified &&
+        item.trustScore === trust.trustScore &&
+        item.reviewCount === trust.reviewCount &&
+        (!trust.campus || item.sellerSchool === trust.campus)
+      ) {
+        return item;
+      }
+      return {
+        ...item,
+        isVerified: trust.isVerified,
+        trustScore: trust.trustScore,
+        reviewCount: trust.reviewCount,
+        ...(trust.campus ? { sellerSchool: trust.campus } : {}),
+      };
+    });
+    const trustDiverged = refreshedItems.some(
+      (item, idx) => item !== options.cachedMixed[idx]
+    );
+    return {
+      changed: trustDiverged,
+      items: refreshedItems,
+      removedProductIds: [],
+      removedStoreIds: [],
+      removedAccommodationIds: [],
+    };
+  }
+
   const mixed: MixedFeedItem[] = [
     ...nextProducts.map((p) =>
       productToMixedFeedItem(p, userTrustMap[p.sellerId])
@@ -1787,14 +1828,15 @@ export async function verifyStoreProfileOnServer(
     const [ownerProfile, products, reviews] = await Promise.all([
       shouldReloadOwner
         ? getDocFromServer(doc(db, 'users', storeRecord.ownerId))
-            .then((uSnap) =>
-              uSnap.exists()
-                ? ({
-                    uid: uSnap.id,
-                    ...(uSnap.data() as Omit<UserProfile, 'uid'>),
-                  } as UserProfile)
-                : null
-            )
+            .then((uSnap) => {
+              if (!uSnap.exists()) return null;
+              const owner = {
+                uid: uSnap.id,
+                ...(uSnap.data() as Omit<UserProfile, 'uid'>),
+              } as UserProfile;
+              primeUserProfilePic(storeRecord.ownerId, getUserAvatarUrl(owner));
+              return owner;
+            })
             .catch(() => options.currentOwnerProfile)
         : Promise.resolve(options.currentOwnerProfile),
       shouldReloadProducts

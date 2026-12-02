@@ -29,7 +29,7 @@ import {
   isFeaturedCurrentlyActive,
   mapPromoTargetCollection,
 } from './promoHelpers';
-import { invalidatePublicFeedCaches } from './syncCache';
+import { broadcastCacheSyncEvent, invalidatePublicFeedCaches } from './syncCache';
 import {
   Accommodation,
   Product,
@@ -206,6 +206,7 @@ export async function approvePromoRequest(
         targetCol === 'accommodations' ? request.targetId : undefined,
       sellerId: request.sellerId,
     });
+    broadcastCacheSyncEvent({ type: 'updated', id: request.targetId });
 
     if (request.sellerId) {
       try {
@@ -269,6 +270,7 @@ export async function unfeaturePromotedTarget(input: {
       accommodationId:
         targetCol === 'accommodations' ? input.targetId : undefined,
     });
+    broadcastCacheSyncEvent({ type: 'updated', id: input.targetId });
   } catch (err) {
     throw mapPromoError(err, 'Failed to unfeature item.');
   }

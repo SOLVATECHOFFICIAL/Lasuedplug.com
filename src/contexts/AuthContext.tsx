@@ -30,6 +30,7 @@ import {
   serverTimestamp,
   setDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { useToast } from './ToastContext';
@@ -52,7 +53,15 @@ import {
   SUSPENDED_ACCOUNT_MESSAGE,
 } from '../lib/authHelpers';
 import { AccountType, UserProfile } from '../types';
-import { getFastCache, invalidateFastCache, setFastCache } from '../lib/fastCache';
+import {
+  getFastCache,
+  invalidateFastCache,
+  setFastCache,
+} from '../lib/fastCache';
+import {
+  broadcastCacheSyncEvent,
+  invalidatePublicFeedCaches,
+} from '../lib/syncCache';
 import { primeUserProfilePic } from '../lib/userAvatarCache';
 
 export interface ProfileUpdateFields {
@@ -925,6 +934,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         }
         primeUserProfilePic(user.uid, cleaned);
+        invalidateFastCache(`user_trust_v2:${user.uid}`);
+        invalidateFastCache(`user_trust:${user.uid}`);
+        invalidateFastCache(`seller_public_user:${user.uid}`);
+        invalidatePublicFeedCaches({ sellerId: user.uid });
+        broadcastCacheSyncEvent({
+          type: 'avatar-updated',
+          uid: user.uid,
+          url: cleaned,
+        });
+
+        // Best-effort propagate updated profile picture across the user's existing listings/stores
+        const firestoreDb = db;
+        void (async () => {
+          try {
+            const snapshotTargets = [
+              { collectionName: 'products', ownerField: 'sellerId', snapshotKey: 'sellerSnapshot' },
+              { collectionName: 'accommodations', ownerField: 'ownerId', snapshotKey: 'ownerSnapshot' },
+              { collectionName: 'roommate_requests', ownerField: 'userId', snapshotKey: 'userSnapshot' },
+              { collectionName: 'stores', ownerField: 'ownerId', snapshotKey: 'ownerSnapshot' },
+            ] as const;
+
+            const refsToUpdate: Array<{
+              ref: ReturnType<typeof doc>;
+              field: string;
+            }> = [];
+
+            await Promise.all(
+              snapshotTargets.map(async (target) => {
+                try {
+                  const snap = await getDocs(
+                    query(
+                      collection(firestoreDb, target.collectionName),
+                      where(target.ownerField, '==', user.uid)
+                    )
+                  );
+                  snap.docs.forEach((docSnap) => {
+                    refsToUpdate.push({
+                      ref: docSnap.ref,
+                      field: `${target.snapshotKey}.profilePic`,
+                    });
+                  });
+                } catch {
+                  // Ignore single-collection permission or offline issues
+                }
+              })
+            );
+
+            for (let i = 0; i < refsToUpdate.length; i += 400) {
+              const batch = writeBatch(firestoreDb);
+              refsToUpdate.slice(i, i + 400).forEach(({ ref, field }) => {
+                batch.update(ref, { [field]: cleaned });
+              });
+              await batch.commit();
+            }
+          } catch {
+            // Non-blocking best-effort snapshot sync
+          }
+        })();
       } catch (err) {
         throw new Error(formatFirebaseAuthError(err));
       }

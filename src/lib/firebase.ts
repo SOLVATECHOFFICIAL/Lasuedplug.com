@@ -15,6 +15,7 @@ import {
   FirebaseEnvValues,
   isFirebaseEnvComplete,
 } from './firebaseConfig';
+import { ensureProjectCacheNamespace } from './fastCache';
 
 const rawEnv: FirebaseEnvValues = {
   VITE_FIREBASE_API_KEY:
@@ -28,6 +29,10 @@ const rawEnv: FirebaseEnvValues = {
   VITE_FIREBASE_PROJECT_ID:
     typeof import.meta !== 'undefined' && import.meta.env
       ? import.meta.env.VITE_FIREBASE_PROJECT_ID
+      : '',
+  VITE_FIREBASE_STORAGE_BUCKET:
+    typeof import.meta !== 'undefined' && import.meta.env
+      ? import.meta.env.VITE_FIREBASE_STORAGE_BUCKET
       : '',
   VITE_FIREBASE_MESSAGING_SENDER_ID:
     typeof import.meta !== 'undefined' && import.meta.env
@@ -51,6 +56,7 @@ try {
   if (isFirebaseConfigured()) {
     setLogLevel('silent');
     const firebaseConfig = buildFirebaseConfig(rawEnv);
+    ensureProjectCacheNamespace(firebaseConfig.projectId);
     const isNewApp = getApps().length === 0;
     app = isNewApp ? initializeApp(firebaseConfig) : getApp();
     auth = getAuth(app);

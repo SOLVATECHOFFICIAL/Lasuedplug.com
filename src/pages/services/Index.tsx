@@ -46,6 +46,7 @@ import {
   mergeDeltaEntities,
   primeLegacyServiceIntoCache,
   resolveSyncStrategy,
+  subscribeToCacheSyncEvents,
 } from '../../lib/syncCache';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBackgroundSync } from '../../lib/useBackgroundSync';
@@ -467,6 +468,35 @@ export function ServicesIndex() {
       }
     }, []),
   });
+
+  useEffect(() => {
+    return subscribeToCacheSyncEvents((evt) => {
+      if (evt.type === 'removed' && evt.ids.length > 0) {
+        const remSet = new Set(evt.ids);
+        if (evt.entityKind === 'product') {
+          setProductServices((prev) =>
+            prev.filter((p) => !p.id || !remSet.has(p.id))
+          );
+        } else if (evt.entityKind === 'legacyService') {
+          setLegacyServices((prev) =>
+            prev.filter((s) => !s.id || !remSet.has(s.id))
+          );
+        } else if (evt.entityKind === 'store') {
+          setStores((prev) =>
+            prev.filter((st) => !st.id || !remSet.has(st.id))
+          );
+        }
+      } else if (
+        evt.type === 'updated' &&
+        (!evt.entityKind ||
+          evt.entityKind === 'product' ||
+          evt.entityKind === 'legacyService' ||
+          evt.entityKind === 'store')
+      ) {
+        void loadServices(true);
+      }
+    });
+  }, [loadServices]);
 
   const sellerIdsForSchools = useMemo(
     () => [

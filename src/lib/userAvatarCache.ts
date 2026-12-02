@@ -14,7 +14,7 @@ import {
   setFastCache,
 } from './fastCache';
 import { warmImage } from './imageCache';
-import { USER_DP_TTL_MS } from './syncCache';
+import { subscribeToCacheSyncEvents, USER_DP_TTL_MS } from './syncCache';
 import { UserProfile } from '../types';
 
 const AVATAR_CACHE_TTL_MS = USER_DP_TTL_MS;
@@ -287,4 +287,12 @@ export function useUserProfilePic(
   }, [cleanUid, cleanSnapshot]);
 
   return resolvedUrl || cleanSnapshot;
+}
+
+if (typeof window !== 'undefined') {
+  subscribeToCacheSyncEvents((event) => {
+    if (event.type === 'avatar-updated' && event.uid) {
+      primeUserProfilePic(event.uid, event.url);
+    }
+  });
 }

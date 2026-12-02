@@ -310,6 +310,30 @@ export function getFastCacheKeysWithPrefix(prefix: string): string[] {
   return Array.from(keys);
 }
 
+const ACTIVE_PROJECT_KEY = 'epemarketplug_active_project_id';
+
+export function ensureProjectCacheNamespace(projectId?: string | null): void {
+  const cleanProjectId = (projectId || '').trim();
+  if (!cleanProjectId) return;
+
+  const storage = getStorage();
+  if (!storage) return;
+
+  try {
+    const previous = storage.getItem(ACTIVE_PROJECT_KEY)?.trim() || '';
+    if (previous && previous !== cleanProjectId) {
+      clearAllFastCache();
+      storage.removeItem('epemarketplug:saved_listings');
+      storage.removeItem('recentlyViewed');
+    }
+    if (previous !== cleanProjectId) {
+      storage.setItem(ACTIVE_PROJECT_KEY, cleanProjectId);
+    }
+  } catch {
+    // Ignore storage restriction errors
+  }
+}
+
 export function clearAllFastCache(): void {
   memoryCache.clear();
   void idbClear();
