@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -9,6 +9,7 @@ import {
   Lock,
   MapPin,
   MessageCircle,
+  Pencil,
   Share2,
   ShieldCheck,
 } from 'lucide-react';
@@ -65,9 +66,28 @@ export function AccommodationDetail() {
   const [loading, setLoading] = useState(() => Boolean(id) && !initialCached);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const itemRef = useRef(item);
+  itemRef.current = item;
+
+  useLayoutEffect(() => {
     setSelectedImageIndex(0);
     setError(null);
+    if (!id) {
+      setItem(null);
+      setLoading(false);
+      return;
+    }
+    const cached = getFastCache<Omit<Accommodation, 'exactAddress'>>(
+      `accommodation:${id}`
+    );
+    if (cached) {
+      setItem(cached);
+      setLoading(false);
+      warmImages(cached.images, 4);
+    } else if (itemRef.current?.id !== id) {
+      setItem(null);
+      setLoading(true);
+    }
   }, [id]);
 
   useEffect(() => {
@@ -106,7 +126,7 @@ export function AccommodationDetail() {
       setItem(cached);
       setLoading(false);
       warmImages(cached.images, 4);
-    } else if (item && item.id === id) {
+    } else if (itemRef.current?.id === id) {
       setLoading(false);
     } else {
       setItem(null);
@@ -142,8 +162,6 @@ export function AccommodationDetail() {
     void loadDetail();
   }, [loadDetail]);
 
-  const itemRef = useRef(item);
-  itemRef.current = item;
   const viewerUidRef = useRef(user?.uid);
   viewerUidRef.current = user?.uid;
   const isAdminRef = useRef(Boolean(profile?.roles?.admin));
@@ -512,6 +530,15 @@ export function AccommodationDetail() {
 
             {/* Desktop WhatsApp & Share Actions */}
             <div className="hidden md:flex items-center gap-2.5 pt-1">
+              {user?.uid && user.uid === item.ownerId && item.id && (
+                <Link
+                  to={`/accommodation/edit/${item.id}`}
+                  className="min-h-[52px] inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Pencil className="w-4 h-4" />
+                  <span>Edit Listing</span>
+                </Link>
+              )}
               <a
                 href={whatsappHref}
                 target="_blank"
@@ -536,7 +563,17 @@ export function AccommodationDetail() {
       </div>
 
       {/* Mobile Fixed WhatsApp & Share CTA */}
-      <div className="md:hidden fixed bottom-[calc(55px+env(safe-area-inset-bottom))] left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-t border-slate-200 dark:border-slate-800 px-3.5 py-2.5 shadow-sm flex items-center gap-2.5">
+      <div className="md:hidden fixed bottom-[calc(55px+env(safe-area-inset-bottom))] left-0 right-0 max-w-full overflow-hidden z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-t border-slate-200 dark:border-slate-800 px-3.5 py-2.5 shadow-sm flex items-center gap-2.5">
+        {user?.uid && user.uid === item.ownerId && item.id && (
+          <Link
+            to={`/accommodation/edit/${item.id}`}
+            aria-label="Edit accommodation listing"
+            className="min-h-[48px] px-3.5 py-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold shadow-sm shrink-0"
+          >
+            <Pencil className="w-4 h-4" />
+            <span>Edit</span>
+          </Link>
+        )}
         <a
           href={whatsappHref}
           target="_blank"

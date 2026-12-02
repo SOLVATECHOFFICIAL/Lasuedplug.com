@@ -97,3 +97,65 @@ export function buildWhatsAppContactNotification(
     link,
   };
 }
+
+export function buildPriceDropNotification(
+  userId: string,
+  listingTitle: string,
+  oldPrice: number,
+  newPrice: number,
+  link = '/marketplace'
+): CreateNotificationPayload {
+  const oldFormatted = `₦${Math.round(oldPrice).toLocaleString('en-NG')}`;
+  const newFormatted = `₦${Math.round(newPrice).toLocaleString('en-NG')}`;
+  return {
+    userId,
+    title: 'Saved Item Price Drop',
+    message: `${listingTitle} dropped from ${oldFormatted} to ${newFormatted}.`,
+    type: 'price_drop',
+    link,
+  };
+}
+
+export function buildRestockNotification(
+  userId: string,
+  listingTitle: string,
+  link = '/marketplace'
+): CreateNotificationPayload {
+  return {
+    userId,
+    title: 'Saved Item Back in Stock',
+    message: `${listingTitle} is available again. Check it out before it sells out.`,
+    type: 'restock',
+    link,
+  };
+}
+
+export function buildNewFollowerListingNotification(
+  userId: string,
+  sellerOrStoreName: string,
+  listingTitle: string,
+  link = '/marketplace'
+): CreateNotificationPayload {
+  return {
+    userId,
+    title: `New from ${sellerOrStoreName}`,
+    message: `${sellerOrStoreName} just posted ${listingTitle}.`,
+    type: 'new_listing',
+    link,
+  };
+}
+
+export function buildPromoApprovedNotification(
+  sellerId: string,
+  targetTitle: string,
+  packageDays: number,
+  link = '/dashboard/seller'
+): CreateNotificationPayload {
+  return {
+    userId: sellerId,
+    title: 'Featured Spotlight Live',
+    message: `${targetTitle} is now featured at the top of Epe Market Plug for ${packageDays} days.`,
+    type: 'promo_approved',
+    link,
+  };
+}

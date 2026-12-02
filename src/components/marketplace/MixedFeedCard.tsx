@@ -40,7 +40,7 @@ export const LegacyServiceCard = memo(function LegacyServiceCard({
   );
   const priceText = service.priceRange || getProductPriceDisplay(service).text;
 
-  const handleWarmEntity = () => {
+  const handleWarmEntity = (persistLocal = false) => {
     if (service.id) {
       primeProductIntoCache(
         {
@@ -66,14 +66,14 @@ export const LegacyServiceCard = memo(function LegacyServiceCard({
           createdAt: service.createdAt,
           sellerSnapshot: service.sellerSnapshot,
         },
-        { idbOnly: true }
+        { idbOnly: !persistLocal }
       );
     }
     warmImages(service.images, 4);
   };
 
   const handleTrackClick = () => {
-    handleWarmEntity();
+    handleWarmEntity(true);
     if (!service.id) return;
     saveRecentlyViewed({
       id: service.id,
@@ -112,9 +112,9 @@ export const LegacyServiceCard = memo(function LegacyServiceCard({
       <Link
         to={`/marketplace/${service.id}`}
         onClick={handleTrackClick}
-        onMouseEnter={handleWarmEntity}
-        onTouchStart={handleWarmEntity}
-        onFocus={handleWarmEntity}
+        onMouseEnter={() => handleWarmEntity(false)}
+        onTouchStart={() => handleWarmEntity(false)}
+        onFocus={() => handleWarmEntity(false)}
         className="block h-full focus:outline-none"
       >
         <Card

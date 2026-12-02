@@ -1,3 +1,5 @@
+# Epe Market Plug (Epe Marketplace) — Robots Directives
+# Official marketplace for Epe campuses (LASUED, LASU Epe, YABATECH Epe, Augustine University) and Epe community.
 User-agent: *
 Allow: /
 Disallow: /admin

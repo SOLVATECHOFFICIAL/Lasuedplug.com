@@ -10,6 +10,7 @@ import {
   serverTimestamp,
   setDoc,
   Timestamp,
+  updateDoc,
   where,
 } from 'firebase/firestore';
 import { db } from './firebase';
@@ -498,4 +499,116 @@ export async function createRoommateRequest(
     }
     throw err;
   }
+}
+
+export async function getOwnerAccommodationById(
+  id: string
+): Promise<Accommodation | null> {
+  if (!db || !id.trim()) return null;
+  const snap = await getDoc(doc(db, 'accommodations', id.trim()));
+  if (!snap.exists()) return null;
+  return {
+    id: snap.id,
+    ...(snap.data() as Omit<Accommodation, 'id'>),
+  };
+}
+
+export async function updateAccommodation(
+  id: string,
+  payload: Record<string, unknown>
+): Promise<void> {
+  if (!db) {
+    throw new Error('Firebase is not configured. Check .env.local.');
+  }
+  if (!id.trim()) {
+    throw new Error('Accommodation ID is missing.');
+  }
+  await updateDoc(doc(db, 'accommodations', id.trim()), {
+    ...payload,
+    updatedAt: serverTimestamp(),
+  });
+  invalidateFastCachePrefix('seller_dash:');
+  invalidateFastCachePrefix('featured_deals');
+  invalidatePublicFeedCaches({ accommodationId: id.trim() });
+}
+
+export async function toggleAccommodationStatus(
+  id: string,
+  nextStatus: 'active' | 'rented' | 'unavailable',
+  isApproved?: boolean
+): Promise<void> {
+  if (!db) {
+    throw new Error('Firebase is not configured. Check .env.local.');
+  }
+  if (!id.trim()) {
+    throw new Error('Accommodation ID is missing.');
+  }
+  const updates: Record<string, unknown> = {
+    status: nextStatus,
+    isActive: nextStatus === 'active',
+    updatedAt: serverTimestamp(),
+  };
+  if (typeof isApproved === 'boolean') {
+    updates.isApproved = isApproved;
+  }
+  await updateDoc(doc(db, 'accommodations', id.trim()), updates);
+  invalidateFastCachePrefix('seller_dash:');
+  invalidateFastCachePrefix('featured_deals');
+  invalidatePublicFeedCaches({ accommodationId: id.trim() });
+}
+
+export async function getOwnerRoommateById(
+  id: string
+): Promise<RoommateRequest | null> {
+  if (!db || !id.trim()) return null;
+  const snap = await getDoc(doc(db, 'roommate_requests', id.trim()));
+  if (!snap.exists()) return null;
+  const data = snap.data() as Partial<RoommateRequest>;
+  return {
+    id: snap.id,
+    ...(data as Omit<RoommateRequest, 'id'>),
+    images: Array.isArray(data.images) ? data.images : [],
+  };
+}
+
+export async function updateRoommateRequest(
+  id: string,
+  payload: Record<string, unknown>
+): Promise<void> {
+  if (!db) {
+    throw new Error('Firebase is not configured. Check .env.local.');
+  }
+  if (!id.trim()) {
+    throw new Error('Roommate request ID is missing.');
+  }
+  await updateDoc(doc(db, 'roommate_requests', id.trim()), {
+    ...payload,
+    updatedAt: serverTimestamp(),
+  });
+  invalidateFastCachePrefix('seller_dash:');
+  invalidatePublicFeedCaches();
+}
+
+export async function toggleRoommateStatus(
+  id: string,
+  nextStatus: 'active' | 'rented' | 'unavailable',
+  isApproved?: boolean
+): Promise<void> {
+  if (!db) {
+    throw new Error('Firebase is not configured. Check .env.local.');
+  }
+  if (!id.trim()) {
+    throw new Error('Roommate request ID is missing.');
+  }
+  const updates: Record<string, unknown> = {
+    status: nextStatus,
+    isActive: nextStatus === 'active',
+    updatedAt: serverTimestamp(),
+  };
+  if (typeof isApproved === 'boolean') {
+    updates.isApproved = isApproved;
+  }
+  await updateDoc(doc(db, 'roommate_requests', id.trim()), updates);
+  invalidateFastCachePrefix('seller_dash:');
+  invalidatePublicFeedCaches();
 }

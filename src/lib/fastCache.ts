@@ -6,10 +6,11 @@ import {
   idbSet,
 } from './idbCache';
 
-const CACHE_KEY_PREFIX = 'lasuedplug_fc_v1:';
+const CACHE_KEY_PREFIX = 'epemarketplug_fc_v1:';
+const LEGACY_CACHE_KEY_PREFIX = 'lasuedplug_fc_v1:';
 const DEFAULT_MAX_AGE_MS = 1000 * 60 * 60 * 12; // 12 hours stale-while-revalidate window
 
-export const CACHE_HYDRATED_EVENT = 'lasuedplug:cache-hydrated';
+export const CACHE_HYDRATED_EVENT = 'epemarketplug:cache-hydrated';
 
 export interface CacheEnvelope<T> {
   data: T;
@@ -116,7 +117,20 @@ export function getFastCacheEnvelope<T>(
 
   const storageKey = buildStorageKey(key);
   try {
-    const raw = storage.getItem(storageKey);
+    let raw = storage.getItem(storageKey);
+    if (!raw) {
+      const legacyKey = `${LEGACY_CACHE_KEY_PREFIX}${key}`;
+      const legacyRaw = storage.getItem(legacyKey);
+      if (legacyRaw) {
+        raw = legacyRaw;
+        try {
+          storage.setItem(storageKey, legacyRaw);
+          storage.removeItem(legacyKey);
+        } catch {
+          // Ignore quota errors during migration
+        }
+      }
+    }
     if (!raw) return null;
     const parsed = normalizeEnvelope<T>(
       JSON.parse(raw) as Partial<CacheEnvelope<T>>

@@ -1,7 +1,7 @@
 export type DashboardMode = 'buyer' | 'seller';
 
 export const DASHBOARD_MODE_STORAGE_KEY = 'dashboard_mode';
-export const DASHBOARD_MODE_EVENT = 'lasuedplug:dashboard-mode';
+export const DASHBOARD_MODE_EVENT = 'epemarketplug:dashboard-mode';
 
 export function getSavedDashboardMode(): DashboardMode {
   if (typeof window === 'undefined' || !window.localStorage) {

@@ -7,11 +7,16 @@
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     scroll-behavior: auto;
     overflow-x: clip;
+    overscroll-behavior-x: none;
+    -webkit-text-size-adjust: 100%;
+    touch-action: manipulation;
   }
 
   body {
     @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased;
     overflow-x: clip;
+    overscroll-behavior-x: none;
+    min-height: 100dvh;
   }
 
   h1,
@@ -19,6 +24,15 @@
   h3 {
     font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
     letter-spacing: -0.02em;
+  }
+
+  /* Prevent iOS Safari from auto-zooming viewports when focusing inputs < 16px */
+  @media (max-width: 639px) {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 }
 
@@ -47,4 +61,3 @@
     scroll-behavior: auto !important;
   }
 }
-

@@ -11,6 +11,7 @@ import {
   serverTimestamp,
   setDoc,
   Timestamp,
+  updateDoc,
   where,
 } from 'firebase/firestore';
 import { db } from './firebase';
@@ -417,5 +418,60 @@ export async function deleteStore(storeId: string): Promise<void> {
     invalidateFastCachePrefix('seller_dash:');
   } catch (err) {
     throw mapStoreFirestoreError(err, 'Failed to delete store.');
+  }
+}
+
+export async function updateStore(
+  storeId: string,
+  payload: Record<string, unknown>
+): Promise<void> {
+  if (!db) {
+    throw new Error('Firebase is not configured. Check .env.local.');
+  }
+  if (!storeId.trim()) {
+    throw new Error('Store ID is missing.');
+  }
+
+  try {
+    await updateDoc(doc(db, 'stores', storeId.trim()), {
+      ...payload,
+      updatedAt: serverTimestamp(),
+    });
+    invalidatePublicFeedCaches({ storeId: storeId.trim() });
+    invalidateFastCachePrefix('seller_dash:');
+    invalidateFastCachePrefix('featured_deals');
+  } catch (err) {
+    throw mapStoreFirestoreError(err, 'Failed to update store details.');
+  }
+}
+
+export async function toggleStoreStatus(
+  storeId: string,
+  nextStatus: 'active' | 'unavailable',
+  isApproved?: boolean
+): Promise<void> {
+  if (!db) {
+    throw new Error('Firebase is not configured. Check .env.local.');
+  }
+  if (!storeId.trim()) {
+    throw new Error('Store ID is missing.');
+  }
+
+  const updates: Record<string, unknown> = {
+    status: nextStatus,
+    isActive: nextStatus === 'active',
+    updatedAt: serverTimestamp(),
+  };
+  if (typeof isApproved === 'boolean') {
+    updates.isApproved = isApproved;
+  }
+
+  try {
+    await updateDoc(doc(db, 'stores', storeId.trim()), updates);
+    invalidatePublicFeedCaches({ storeId: storeId.trim() });
+    invalidateFastCachePrefix('seller_dash:');
+    invalidateFastCachePrefix('featured_deals');
+  } catch (err) {
+    throw mapStoreFirestoreError(err, 'Failed to update store visibility.');
   }
 }

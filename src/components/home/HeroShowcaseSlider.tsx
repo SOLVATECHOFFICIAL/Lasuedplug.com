@@ -149,7 +149,7 @@ export function HeroShowcaseSlider({
               className="pt-1"
             >
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-white dark:bg-slate-900 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg focus-within:ring-2 focus-within:ring-blue-400 transition-all duration-200">
-                <div className="flex items-center gap-2.5 flex-1 px-2.5">
+                <div className="flex items-center gap-2.5 flex-1 min-w-0 px-2.5">
                   <Search className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
                   <input
                     type="search"
@@ -163,7 +163,7 @@ export function HeroShowcaseSlider({
                     }}
                     placeholder="Search laptops, textbooks, barbers, hostels..."
                     aria-label="Search products, services, stores, or accommodation"
-                    className="w-full py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 bg-transparent focus:outline-none"
+                    className="w-full min-w-0 py-2 text-base sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 bg-transparent focus:outline-none"
                   />
                   {searchQuery && (
                     <button

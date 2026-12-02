@@ -1,6 +1,6 @@
-import { Product } from '../types';
+import { Enquiry, Product } from '../types';
 
-export type SellerTab = 'all' | 'active' | 'pending' | 'sold';
+export type SellerTab = 'all' | 'active' | 'pending' | 'sold' | 'hidden';
 
 export type ListingStatusBadgeKind = 'pending' | 'active' | 'sold' | 'inactive';
 
@@ -13,7 +13,7 @@ export interface SellerDashboardStats {
 
 export interface ListingStatusBadgeInfo {
   kind: ListingStatusBadgeKind;
-  label: 'Pending Approval' | 'Active' | 'Sold Out' | 'Hidden';
+  label: 'Pending Approval' | 'Active' | 'Sold Out' | 'Rented' | 'Hidden';
 }
 
 export function isServiceAd(
@@ -201,13 +201,14 @@ export interface EditListingInput {
   whatsappNumber: string;
   locationName?: string;
   hasDelivery?: boolean;
+  isApproved?: boolean;
   sellerSnapshot?: Product['sellerSnapshot'];
 }
 
 /**
  * Builds the Firestore update payload for an edited listing.
- * CRITICAL SECURITY RULE: Editing a listing ALWAYS resets `isApproved` to `false`
- * so the item is hidden from the public marketplace until an Admin re-approves it.
+ * Verified sellers keep `isApproved: true` so edits publish immediately;
+ * unverified sellers reset `isApproved` to `false` pending Admin re-approval.
  */
 export function buildEditedListingUpdatePayload(
   input: EditListingInput
@@ -236,8 +237,7 @@ export function buildEditedListingUpdatePayload(
       ? input.serviceLocation === 'online'
       : effectiveLocationType === 'online' || Boolean(input.hasDelivery),
     ...(input.sellerSnapshot ? { sellerSnapshot: input.sellerSnapshot } : {}),
-    // CRITICAL SECURITY RULE: Auto-hide on edit
-    isApproved: false,
+    isApproved: input.isApproved === true,
   };
 
   if (
@@ -318,11 +318,13 @@ export interface UnifiedSellerListing {
   thumbnail?: string;
   isApproved: boolean;
   isActive: boolean;
-  status: 'active' | 'sold' | 'unavailable';
+  status: 'active' | 'sold' | 'rented' | 'unavailable';
   quantity?: number;
   viewCount?: number;
   contactCount?: number;
   storeName?: string;
+  isFeatured?: boolean;
+  featuredUntil?: unknown;
   createdAt: unknown;
   detailPath: string;
   editPath?: string;
@@ -352,6 +354,9 @@ export function getUnifiedStatusBadge(
     '_type' | 'quantity' | 'status' | 'isApproved' | 'isActive'
   >
 ): ListingStatusBadgeInfo {
+  if (listing.status === 'rented') {
+    return { kind: 'sold', label: 'Rented' };
+  }
   if (
     listing._type === 'item' &&
     (listing.status === 'sold' ||
@@ -373,6 +378,7 @@ export function isUnifiedListingSoldOut(
 ): boolean {
   return (
     listing.status === 'sold' ||
+    listing.status === 'rented' ||
     (listing._type === 'item' &&
       typeof listing.quantity === 'number' &&
       listing.quantity <= 0)
@@ -425,6 +431,13 @@ export function filterUnifiedSellerListingsByTab(
       );
     case 'sold':
       return listings.filter((item) => isUnifiedListingSoldOut(item));
+    case 'hidden':
+      return listings.filter(
+        (item) =>
+          item.isApproved === true &&
+          !isUnifiedListingSoldOut(item) &&
+          (!item.isActive || item.status === 'unavailable')
+      );
     case 'all':
     default:
       return listings;
@@ -456,6 +469,8 @@ export function productToUnifiedSellerListing(
     viewCount: product.viewCount || 0,
     contactCount: product.contactCount || 0,
     storeName: product.storeName || product.shopName,
+    isFeatured: product.isFeatured === true,
+    featuredUntil: product.featuredUntil,
     createdAt: product.createdAt,
     detailPath: product.id ? `/marketplace/${product.id}` : '/marketplace',
     editPath: product.id ? `/marketplace/edit/${product.id}` : undefined,
@@ -469,10 +484,21 @@ export function accommodationToUnifiedSellerListing(acc: {
   rentPrice: number;
   generalLocation: string;
   images?: string[];
+  status?: 'active' | 'rented' | 'unavailable';
   isApproved: boolean;
   isActive: boolean;
+  isFeatured?: boolean;
+  featuredUntil?: unknown;
+  viewCount?: number;
+  contactCount?: number;
   createdAt: unknown;
 }): UnifiedSellerListing {
+  const resolvedStatus: UnifiedSellerListing['status'] =
+    acc.status === 'rented'
+      ? 'rented'
+      : acc.isActive !== false && acc.status !== 'unavailable'
+        ? 'active'
+        : 'unavailable';
   return {
     id: acc.id || '',
     _type: 'accommodation',
@@ -483,9 +509,14 @@ export function accommodationToUnifiedSellerListing(acc: {
     thumbnail: acc.images?.[0],
     isApproved: acc.isApproved === true,
     isActive: acc.isActive !== false,
-    status: acc.isActive !== false ? 'active' : 'unavailable',
+    status: resolvedStatus,
+    viewCount: acc.viewCount || 0,
+    contactCount: acc.contactCount || 0,
+    isFeatured: acc.isFeatured === true,
+    featuredUntil: acc.featuredUntil,
     createdAt: acc.createdAt,
     detailPath: acc.id ? `/accommodation/${acc.id}` : '/accommodation',
+    editPath: acc.id ? `/accommodation/edit/${acc.id}` : undefined,
   };
 }
 
@@ -495,10 +526,19 @@ export function roommateToUnifiedSellerListing(req: {
   budget?: number;
   generalLocation: string;
   images?: string[];
+  status?: 'active' | 'rented' | 'unavailable';
   isApproved: boolean;
   isActive: boolean;
+  viewCount?: number;
+  contactCount?: number;
   createdAt: unknown;
 }): UnifiedSellerListing {
+  const resolvedStatus: UnifiedSellerListing['status'] =
+    req.status === 'rented'
+      ? 'rented'
+      : req.isActive !== false && req.status !== 'unavailable'
+        ? 'active'
+        : 'unavailable';
   return {
     id: req.id || '',
     _type: 'roommate',
@@ -512,9 +552,12 @@ export function roommateToUnifiedSellerListing(req: {
     thumbnail: req.images?.[0],
     isApproved: req.isApproved === true,
     isActive: req.isActive !== false,
-    status: req.isActive !== false ? 'active' : 'unavailable',
+    status: resolvedStatus,
+    viewCount: req.viewCount || 0,
+    contactCount: req.contactCount || 0,
     createdAt: req.createdAt,
     detailPath: '/roommates',
+    editPath: req.id ? `/roommates/edit/${req.id}` : undefined,
   };
 }
 
@@ -525,8 +568,11 @@ export function storeToUnifiedSellerListing(store: {
   locationName: string;
   logoUrl?: string;
   images?: string[];
+  status?: 'active' | 'unavailable';
   isApproved?: boolean;
   isActive?: boolean;
+  isFeatured?: boolean;
+  featuredUntil?: unknown;
   createdAt: unknown;
 }): UnifiedSellerListing {
   return {
@@ -539,8 +585,162 @@ export function storeToUnifiedSellerListing(store: {
     thumbnail: store.images?.[0] || store.logoUrl,
     isApproved: store.isApproved === true,
     isActive: store.isActive !== false,
-    status: store.isActive !== false ? 'active' : 'unavailable',
+    status:
+      store.isActive !== false && store.status !== 'unavailable'
+        ? 'active'
+        : 'unavailable',
+    isFeatured: store.isFeatured === true,
+    featuredUntil: store.featuredUntil,
     createdAt: store.createdAt,
-    detailPath: '/marketplace',
+    detailPath: store.id ? `/store/${store.id}` : '/marketplace',
+    editPath: store.id ? `/store/edit/${store.id}` : undefined,
+  };
+}
+
+export function buildEditedStoreUpdatePayload(input: {
+  name: string;
+  description: string;
+  category: string;
+  subcategory: string;
+  images: string[];
+  openingHours: string;
+  openingTimeStart: string;
+  openingTimeEnd: string;
+  whatsappNumber: string;
+  locationName: string;
+  latitude: number;
+  longitude: number;
+  isApproved: boolean;
+}): Record<string, unknown> {
+  return {
+    name: input.name.trim(),
+    description: input.description.trim(),
+    category: input.category,
+    subcategory: input.subcategory,
+    logoUrl: input.images[0] || '',
+    images: input.images,
+    openingHours: input.openingHours.trim(),
+    openingTimeStart: input.openingTimeStart.trim(),
+    openingTimeEnd: input.openingTimeEnd.trim(),
+    whatsappNumber: input.whatsappNumber.trim(),
+    locationType: 'physical',
+    locationName: input.locationName.trim(),
+    latitude: input.latitude,
+    longitude: input.longitude,
+    isApproved: input.isApproved === true,
+    isActive: true,
+    status: 'active',
+  };
+}
+
+export function buildEditedAccommodationUpdatePayload(input: {
+  type: string;
+  title: string;
+  description: string;
+  rentPrice: number;
+  generalLocation: string;
+  exactAddress: string;
+  latitude: number;
+  longitude: number;
+  amenities: string[];
+  images: string[];
+  whatsappNumber: string;
+  isApproved: boolean;
+}): Record<string, unknown> {
+  return {
+    type: input.type,
+    title: input.title.trim(),
+    description: input.description.trim(),
+    rentPrice: input.rentPrice,
+    generalLocation: input.generalLocation.trim(),
+    exactAddress: input.exactAddress.trim(),
+    locationType: 'physical',
+    latitude: input.latitude,
+    longitude: input.longitude,
+    amenities: input.amenities,
+    images: input.images,
+    whatsappNumber: input.whatsappNumber.trim(),
+    isApproved: input.isApproved === true,
+    isActive: true,
+    status: 'active',
+  };
+}
+
+export function buildEditedRoommateUpdatePayload(input: {
+  type: 'need_roommate' | 'room_available';
+  title: string;
+  description: string;
+  budget: number;
+  generalLocation: string;
+  latitude: number;
+  longitude: number;
+  preferences: string;
+  images: string[];
+  whatsappNumber: string;
+  isApproved: boolean;
+}): Record<string, unknown> {
+  return {
+    type: input.type,
+    title: input.title.trim(),
+    description: input.description.trim(),
+    budget: input.budget,
+    generalLocation: input.generalLocation.trim(),
+    locationType: 'physical',
+    latitude: input.latitude,
+    longitude: input.longitude,
+    preferences: input.preferences.trim(),
+    images: input.images,
+    whatsappNumber: input.whatsappNumber.trim(),
+    isApproved: input.isApproved === true,
+    isActive: true,
+    status: 'active',
+  };
+}
+
+export interface SellerAnalyticsSummary {
+  totalViews: number;
+  totalContacts: number;
+  conversionRatePct: number;
+  topListings: UnifiedSellerListing[];
+}
+
+export function computeSellerAnalyticsSummary(
+  listings: ReadonlyArray<UnifiedSellerListing>,
+  enquiries: ReadonlyArray<Pick<Enquiry, 'listingId'>> = []
+): SellerAnalyticsSummary {
+  let totalViews = 0;
+  let totalContactsFromCounters = 0;
+
+  for (const item of listings) {
+    totalViews +=
+      typeof item.viewCount === 'number' && Number.isFinite(item.viewCount)
+        ? Math.max(0, item.viewCount)
+        : 0;
+    totalContactsFromCounters +=
+      typeof item.contactCount === 'number' && Number.isFinite(item.contactCount)
+        ? Math.max(0, item.contactCount)
+        : 0;
+  }
+
+  const totalContacts = Math.max(totalContactsFromCounters, enquiries.length);
+  const conversionRatePct =
+    totalViews > 0
+      ? Math.min(100, Math.round((totalContacts / totalViews) * 1000) / 10)
+      : 0;
+
+  const topListings = [...listings]
+    .filter((item) => (item.viewCount || 0) > 0 || (item.contactCount || 0) > 0)
+    .sort((a, b) => {
+      const scoreA = (a.contactCount || 0) * 5 + (a.viewCount || 0);
+      const scoreB = (b.contactCount || 0) * 5 + (b.viewCount || 0);
+      return scoreB - scoreA;
+    })
+    .slice(0, 3);
+
+  return {
+    totalViews,
+    totalContacts,
+    conversionRatePct,
+    topListings,
   };
 }

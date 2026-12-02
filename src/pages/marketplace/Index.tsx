@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '../../components/ui/BackButton';
 import { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import {
   ChevronLeft,
@@ -880,11 +881,12 @@ export function MarketplaceIndex() {
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1 min-w-0">
+          <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
             Epe Marketplace
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            Browse verified items and deals across all Epe campuses and Ekpemarketplace sellers.
+            Browse verified items and deals across all Epe campuses and Epe Marketplace sellers.
           </p>
         </div>
 
@@ -998,7 +1000,7 @@ export function MarketplaceIndex() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search items, food, books, electronics..."
                     aria-label="Search marketplace products"
-                    className="w-full min-w-0 pl-9 pr-10 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+                    className="w-full min-w-0 pl-9 pr-10 py-2.5 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
                   />
                   {(searchQuery || selectedCategory) && (
                     <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center">
@@ -1029,7 +1031,7 @@ export function MarketplaceIndex() {
                 aria-label="Filter by product category"
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="block w-full px-3 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:border-blue-500 focus:ring-blue-500 transition-all duration-200"
+                className="block w-full min-w-0 px-3 py-2.5 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:border-blue-500 focus:ring-blue-500 transition-all duration-200"
               >
                 <option value="">All Categories</option>
                 {PRODUCT_CATEGORIES.map((cat) => (
@@ -1063,7 +1065,7 @@ export function MarketplaceIndex() {
                   aria-label="Sort search results"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as SearchSortValue)}
-                  className="block w-full px-3 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:border-blue-500 focus:ring-blue-500 transition-all duration-200"
+                  className="block w-full min-w-0 px-3 py-2.5 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:border-blue-500 focus:ring-blue-500 transition-all duration-200"
                 >
                   {SEARCH_SORT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>

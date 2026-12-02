@@ -1,7 +1,41 @@
 import { resolveListingImageUrl } from './seedAssets';
 
+const MAX_WARMED_IMAGE_URLS = 1000;
+const IMAGE_RUNTIME_CACHE = 'epemarketplug-images-v2';
+
 const warmedImageUrls = new Set<string>();
 const inflightImageWarmups = new Map<string, Promise<void>>();
+
+async function warmPersistentImageCache(resolvedUrl: string): Promise<void> {
+  if (
+    typeof window === 'undefined' ||
+    typeof caches === 'undefined' ||
+    resolvedUrl.startsWith('data:') ||
+    resolvedUrl.startsWith('blob:')
+  ) {
+    return;
+  }
+
+  try {
+    const url = new URL(resolvedUrl, window.location.origin);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+    const cache = await caches.open(IMAGE_RUNTIME_CACHE);
+    const existing = await cache.match(resolvedUrl);
+    if (existing) return;
+
+    const isSameOrigin = url.origin === window.location.origin;
+    const response = await fetch(resolvedUrl, {
+      mode: isSameOrigin ? 'same-origin' : 'no-cors',
+      credentials: 'omit',
+    });
+    if (response && (response.ok || response.type === 'opaque')) {
+      await cache.put(resolvedUrl, response);
+    }
+  } catch {
+    // Non-blocking fallback when offline or disallowed by CORS/storage quota
+  }
+}
 
 export function isImageWarmed(url?: string | null): boolean {
   const resolved = resolveListingImageUrl(url);
@@ -15,9 +49,9 @@ export function isImageWarmed(url?: string | null): boolean {
 export function markImageWarmed(url?: string | null): void {
   const resolved = resolveListingImageUrl(url);
   if (!resolved) return;
-  if (warmedImageUrls.size > 600) {
+  if (warmedImageUrls.size > MAX_WARMED_IMAGE_URLS) {
     const iterator = warmedImageUrls.values();
-    for (let i = 0; i < 100; i += 1) {
+    for (let i = 0; i < 150; i += 1) {
       const oldest = iterator.next();
       if (oldest.done) break;
       warmedImageUrls.delete(oldest.value);
@@ -35,7 +69,7 @@ export function warmImage(url?: string | null): Promise<void> {
     return Promise.resolve();
   }
   if (resolved.startsWith('data:') || resolved.startsWith('blob:')) {
-    warmedImageUrls.add(resolved);
+    markImageWarmed(resolved);
     return Promise.resolve();
   }
   if (warmedImageUrls.has(resolved)) {
@@ -52,10 +86,18 @@ export function warmImage(url?: string | null): Promise<void> {
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
       img.decoding = 'async';
-      img.onload = () => {
-        warmedImageUrls.add(resolved);
+      const finish = () => {
+        markImageWarmed(resolved);
         inflightImageWarmups.delete(resolved);
+        void warmPersistentImageCache(resolved);
         resolve();
+      };
+      img.onload = () => {
+        if (typeof img.decode === 'function') {
+          img.decode().catch(() => undefined).finally(finish);
+        } else {
+          finish();
+        }
       };
       img.onerror = () => {
         inflightImageWarmups.delete(resolved);
@@ -74,7 +116,7 @@ export function warmImage(url?: string | null): Promise<void> {
 
 export function warmImages(
   urls: ReadonlyArray<string | undefined | null>,
-  maxCount = 8
+  maxCount = 12
 ): void {
   if (typeof window === 'undefined' || urls.length === 0) return;
 

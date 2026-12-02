@@ -6,12 +6,18 @@ import {
   FirestoreError,
   getDoc,
   getDocs,
+  limit,
   orderBy,
   query,
+  serverTimestamp,
   updateDoc,
   where,
 } from 'firebase/firestore';
 import { db } from './firebase';
+import {
+  notifyPriceDropWatchers,
+  notifyRestockWatchers,
+} from './alertTriggerService';
 import { getUserAvatarUrl } from './authHelpers';
 import {
   getFastCacheEnvelope,
@@ -45,7 +51,13 @@ import {
   storeToUnifiedSellerListing,
   UnifiedSellerListing,
 } from './sellerHelpers';
-import { Accommodation, Product, RoommateRequest, UserProfile } from '../types';
+import {
+  Accommodation,
+  Enquiry,
+  Product,
+  RoommateRequest,
+  UserProfile,
+} from '../types';
 
 function mapFirestoreError(err: unknown, fallbackMessage: string): Error {
   const firestoreErr = err as FirestoreError;
@@ -195,7 +207,7 @@ export async function getUserRoommateRequests(
 }
 
 /**
- * Fetches ALL user listings across all 4 LASUEDPLUG modules:
+ * Fetches ALL user listings across all 4 Epe Market Plug modules:
  * 1) products (Items & Services where sellerId == uid)
  * 2) accommodations (where ownerId == uid)
  * 3) roommate_requests (where userId == uid)
@@ -339,9 +351,17 @@ export async function deleteUnifiedSellerListing(
   }
 }
 
+export interface ListingEditAlertContext {
+  sellerId: string;
+  previousPrice?: number;
+  previousQuantity?: number;
+  previousStatus?: string;
+}
+
 export async function updateSellerListing(
   productId: string,
-  input: EditListingInput
+  input: EditListingInput,
+  alertContext?: ListingEditAlertContext
 ): Promise<void> {
   if (!db) {
     throw new Error('Firebase is not configured. Check .env.local.');
@@ -367,18 +387,146 @@ export async function updateSellerListing(
       payload.locationName = 'Online / Delivery';
     }
   }
-  // Enforce Auto-Hide on Edit security rule
-  payload.isApproved = false;
+  // Verified sellers auto-approve edits; unverified sellers reset to pending admin re-approval
+  payload.isApproved = input.isApproved === true;
+  payload.updatedAt = serverTimestamp();
 
   try {
     await updateDoc(doc(db, 'products', productId), payload);
     invalidateFastCachePrefix('home_');
     invalidateFastCachePrefix('mkt_');
     invalidateFastCachePrefix('services_');
+    invalidateFastCachePrefix('featured_deals');
     invalidateFastCachePrefix('seller_dash:');
     invalidateFastCachePrefix(`product:${productId}`);
+
+    if (input.isApproved === true && alertContext?.sellerId) {
+      if (
+        typeof alertContext.previousPrice === 'number' &&
+        typeof input.price === 'number' &&
+        input.price > 0 &&
+        input.price < alertContext.previousPrice
+      ) {
+        void notifyPriceDropWatchers({
+          listingId: productId,
+          listingTitle: input.title,
+          sellerId: alertContext.sellerId,
+          oldPrice: alertContext.previousPrice,
+          newPrice: input.price,
+        });
+      }
+
+      const wasOutOfStock =
+        alertContext.previousStatus === 'sold' ||
+        (typeof alertContext.previousQuantity === 'number' &&
+          alertContext.previousQuantity <= 0);
+      const isNowInStock =
+        input.adType === 'item' &&
+        typeof input.quantity === 'number' &&
+        input.quantity > 0;
+      if (wasOutOfStock && isNowInStock) {
+        void notifyRestockWatchers({
+          listingId: productId,
+          listingTitle: input.title,
+          sellerId: alertContext.sellerId,
+          link: `/marketplace/${productId}`,
+        });
+      }
+    }
   } catch (err) {
     throw mapFirestoreError(err, 'Failed to save listing updates.');
+  }
+}
+
+export async function relistUnifiedSellerListing(
+  item: UnifiedSellerListing,
+  sellerId: string,
+  isApproved: boolean
+): Promise<void> {
+  if (!db) {
+    throw new Error('Firebase is not configured. Check .env.local.');
+  }
+  if (!item.id) {
+    throw new Error('Listing ID is missing.');
+  }
+
+  const updates: Record<string, unknown> = {
+    status: 'active',
+    isActive: true,
+    isApproved: isApproved === true,
+    updatedAt: serverTimestamp(),
+  };
+
+  if (item.collectionName === 'products' && item._type === 'item') {
+    updates.quantity =
+      typeof item.quantity === 'number' && item.quantity > 0 ? item.quantity : 1;
+  }
+
+  try {
+    await updateDoc(doc(db, item.collectionName, item.id), updates);
+    invalidatePublicFeedCaches({
+      productId: item.collectionName === 'products' ? item.id : undefined,
+      storeId: item.collectionName === 'stores' ? item.id : undefined,
+      accommodationId:
+        item.collectionName === 'accommodations' ? item.id : undefined,
+      sellerId,
+    });
+    invalidateFastCachePrefix('seller_dash:');
+    invalidateFastCachePrefix('featured_deals');
+
+    if (
+      isApproved &&
+      item.collectionName === 'products' &&
+      (item.status === 'sold' || (typeof item.quantity === 'number' && item.quantity <= 0))
+    ) {
+      void notifyRestockWatchers({
+        listingId: item.id,
+        listingTitle: item.title,
+        sellerId,
+        link: item.detailPath,
+      });
+    }
+  } catch (err) {
+    throw mapFirestoreError(err, 'Unable to relist this item right now.');
+  }
+}
+
+export async function getSellerEnquiries(
+  sellerId: string,
+  maxItems = 50
+): Promise<Enquiry[]> {
+  if (!db || !sellerId.trim()) return [];
+
+  const colRef = collection(db, 'enquiries');
+  try {
+    const q = query(
+      colRef,
+      where('sellerId', '==', sellerId.trim()),
+      orderBy('createdAt', 'desc'),
+      limit(maxItems)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<Enquiry, 'id'>),
+    }));
+  } catch (err) {
+    const firestoreErr = err as FirestoreError;
+    if (firestoreErr?.code === 'failed-precondition') {
+      const snap = await getDocs(
+        query(colRef, where('sellerId', '==', sellerId.trim()))
+      );
+      return snap.docs
+        .map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<Enquiry, 'id'>),
+        }))
+        .sort(
+          (a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt)
+        )
+        .slice(0, maxItems);
+    }
+    return [];
   }
 }
 

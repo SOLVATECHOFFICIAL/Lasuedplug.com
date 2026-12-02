@@ -43,11 +43,13 @@ import {
   getReportListingRoute,
   mapAccommodationToPendingAdminItem,
   mapProductToPendingAdminItem,
+  mapRiderToPendingAdminItem,
   mapRoommateToPendingAdminItem,
   mapStoreToPendingAdminItem,
   PendingAdminItem,
   sortPendingAdminItems,
 } from './adminHelpers';
+import { notifyFollowersOfNewListing } from './alertTriggerService';
 import { buildListingRejectedNotification } from './notificationHelpers';
 import { createNotification, notifyListingApproved } from './notificationService';
 import { fetchPendingVerificationRequests } from './verificationService';
@@ -55,6 +57,7 @@ import { primeUserProfilePic } from './userAvatarCache';
 import {
   Accommodation,
   AccountType,
+  DeliveryRider,
   Product,
   Report,
   RoommateRequest,
@@ -148,6 +151,7 @@ export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
       pendingAccommodations,
       pendingRoommates,
       pendingStores,
+      pendingRiders,
       pendingVerifications,
       openReports,
     ] = await Promise.all([
@@ -159,6 +163,7 @@ export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
       safeCountCollection('accommodations', 'isApproved', false),
       safeCountCollection('roommate_requests', 'isApproved', false),
       safeCountCollection('stores', 'isApproved', false),
+      safeCountCollection('delivery_riders', 'isApproved', false),
       safeCountCollection('verification_requests', 'status', 'pending'),
       safeCountCollection('reports', 'status', 'open'),
     ]);
@@ -225,7 +230,8 @@ export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
       servicesPending +
       pendingAccommodations +
       pendingRoommates +
-      pendingStores;
+      pendingStores +
+      pendingRiders;
 
     return {
       totalUsers,
@@ -301,6 +307,7 @@ export function subscribeToAdminAlertCounts(
   let pendingAccommodations = 0;
   let pendingRoommates = 0;
   let pendingStores = 0;
+  let pendingRiders = 0;
   let pendingVerifications = 0;
   let openReports = 0;
 
@@ -310,7 +317,8 @@ export function subscribeToAdminAlertCounts(
         pendingProducts +
         pendingAccommodations +
         pendingRoommates +
-        pendingStores,
+        pendingStores +
+        pendingRiders,
       pendingVerifications,
       openReports,
     });
@@ -358,6 +366,15 @@ export function subscribeToAdminAlertCounts(
     handleErr
   );
 
+  const unsubRiders = onSnapshot(
+    query(collection(db, 'delivery_riders'), where('isApproved', '==', false)),
+    (snap) => {
+      pendingRiders = snap.size;
+      emit();
+    },
+    handleErr
+  );
+
   const unsubVerifications = onSnapshot(
     query(collection(db, 'verification_requests'), where('status', '==', 'pending')),
     (snap) => {
@@ -381,6 +398,7 @@ export function subscribeToAdminAlertCounts(
     unsubAccommodations();
     unsubRoommates();
     unsubStores();
+    unsubRiders();
     unsubVerifications();
     unsubReports();
   };
@@ -407,18 +425,21 @@ export async function fetchPendingApprovals(): Promise<PendingAdminItem[]> {
   }
 
   try {
-    const [products, accommodations, roommates, stores] = await Promise.all([
-      fetchPendingDocs<Product>('products'),
-      fetchPendingDocs<Accommodation>('accommodations'),
-      fetchPendingDocs<RoommateRequest>('roommate_requests'),
-      fetchPendingDocs<Store>('stores'),
-    ]);
+    const [products, accommodations, roommates, stores, riders] =
+      await Promise.all([
+        fetchPendingDocs<Product>('products'),
+        fetchPendingDocs<Accommodation>('accommodations'),
+        fetchPendingDocs<RoommateRequest>('roommate_requests'),
+        fetchPendingDocs<Store>('stores'),
+        fetchPendingDocs<DeliveryRider>('delivery_riders'),
+      ]);
 
     const combined: PendingAdminItem[] = [
       ...products.map(mapProductToPendingAdminItem),
       ...accommodations.map(mapAccommodationToPendingAdminItem),
       ...roommates.map(mapRoommateToPendingAdminItem),
       ...stores.map(mapStoreToPendingAdminItem),
+      ...riders.map(mapRiderToPendingAdminItem),
     ];
 
     return sortPendingAdminItems(combined);
@@ -449,13 +470,30 @@ export async function approvePendingItem(item: PendingAdminItem): Promise<void> 
         item.collectionName === 'accommodations' ? item.id : undefined,
       sellerId: item.ownerId || undefined,
     });
+    invalidateFastCachePrefix('delivery_riders');
     invalidateFastCachePrefix('admin_stats');
     if (item.ownerId) {
-      await notifyListingApproved(
-        item.ownerId,
-        item.title,
-        '/dashboard/seller'
-      );
+      const link =
+        item.collectionName === 'delivery_riders'
+          ? '/delivery'
+          : '/dashboard/seller';
+      await notifyListingApproved(item.ownerId, item.title, link);
+      if (item.collectionName !== 'delivery_riders') {
+        const publicLink =
+          item.collectionName === 'products'
+            ? `/marketplace/${item.id}`
+            : item.collectionName === 'stores'
+              ? `/store/${item.id}`
+              : item.collectionName === 'accommodations'
+                ? `/accommodation/${item.id}`
+                : '/roommates';
+        void notifyFollowersOfNewListing({
+          sellerId: item.ownerId,
+          sellerName: item.ownerName,
+          listingTitle: item.title,
+          link: publicLink,
+        });
+      }
     }
   } catch (err) {
     throw mapAdminError(err, 'Failed to approve listing.');

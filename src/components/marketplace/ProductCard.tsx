@@ -57,13 +57,13 @@ export const ProductCard = memo(function ProductCard({
     sellerSchool || product.sellerSnapshot?.campus
   );
 
-  const handleWarmEntity = () => {
-    primeProductIntoCache(product, { idbOnly: true });
+  const handleWarmEntity = (persistLocal = false) => {
+    primeProductIntoCache(product, { idbOnly: !persistLocal });
     warmImages(product.images, 4);
   };
 
   const handleTrackClick = () => {
-    handleWarmEntity();
+    handleWarmEntity(true);
     if (!product.id) return;
     saveRecentlyViewed({
       id: product.id,
@@ -105,9 +105,9 @@ export const ProductCard = memo(function ProductCard({
       <Link
         to={`/marketplace/${product.id}`}
         onClick={handleTrackClick}
-        onMouseEnter={handleWarmEntity}
-        onTouchStart={handleWarmEntity}
-        onFocus={handleWarmEntity}
+        onMouseEnter={() => handleWarmEntity(false)}
+        onTouchStart={() => handleWarmEntity(false)}
+        onFocus={() => handleWarmEntity(false)}
         className="block h-full focus:outline-none"
       >
         <Card

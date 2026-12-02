@@ -19,7 +19,7 @@ export interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
-const DISMISS_STORAGE_KEY = 'lasuedplug_pwa_install_dismissed';
+const DISMISS_STORAGE_KEY = 'epemarketplug_pwa_install_dismissed';
 
 // Capture early beforeinstallprompt events even if fired before React mounts
 let earlyDeferredPrompt: BeforeInstallPromptEvent | null = null;

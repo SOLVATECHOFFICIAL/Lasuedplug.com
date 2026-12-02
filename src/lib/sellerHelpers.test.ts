@@ -173,3 +173,128 @@ test('buildEditedListingUpdatePayload includes openingHours only for physical sh
   assert.equal(onlinePayload.openingTimeStart, undefined);
   assert.equal(onlinePayload.openingTimeEnd, undefined);
 });
+
+test('buildEditedListingUpdatePayload preserves isApproved = true when seller is verified', () => {
+  const verifiedItemPayload = buildEditedListingUpdatePayload({
+    adType: 'item',
+    title: 'HP EliteBook 840 G5',
+    description: 'Verified campus tech seller updated price.',
+    categoryId: 'electronics',
+    subcategory: 'Laptops & Computers',
+    categoryName: 'Electronics & Gadgets',
+    images: ['https://example.com/laptop.jpg'],
+    priceType: 'fixed',
+    price: 210000,
+    quantity: 2,
+    locationType: 'physical',
+    locationName: 'LASUED Main Gate',
+    latitude: 6.5812,
+    longitude: 3.9821,
+    whatsappNumber: '08012345678',
+    isApproved: true,
+  });
+  assert.equal(verifiedItemPayload.isApproved, true);
+
+  const verifiedServicePayload = buildEditedListingUpdatePayload({
+    adType: 'service',
+    title: 'Graphic Design & Flyer Prints',
+    description: 'Updated delivery turnaround time.',
+    categoryId: 'creative',
+    subcategory: 'Graphic Design',
+    categoryName: 'Creative & Design',
+    images: ['https://example.com/design.jpg'],
+    priceType: 'contact',
+    serviceLocation: 'online',
+    locationType: 'online',
+    whatsappNumber: '08012345678',
+    isApproved: true,
+  });
+  assert.equal(verifiedServicePayload.isApproved, true);
+});
+
+import {
+  accommodationToUnifiedSellerListing,
+  computeSellerAnalyticsSummary,
+  getUnifiedStatusBadge,
+  roommateToUnifiedSellerListing,
+  storeToUnifiedSellerListing,
+} from './sellerHelpers';
+
+test('unified listings expose editPath and rented badge for accommodations, roommates, and stores', () => {
+  const rentedAcc = accommodationToUnifiedSellerListing({
+    id: 'acc-1',
+    title: 'Self Contain Near Gate',
+    rentPrice: 250000,
+    generalLocation: 'LASUED Main Gate',
+    status: 'rented',
+    isApproved: true,
+    isActive: false,
+    createdAt: 1000,
+  });
+  assert.equal(rentedAcc.editPath, '/accommodation/edit/acc-1');
+  assert.equal(getUnifiedStatusBadge(rentedAcc).label, 'Rented');
+
+  const roommate = roommateToUnifiedSellerListing({
+    id: 'rm-1',
+    title: 'Need Female Roommate',
+    budget: 120000,
+    generalLocation: 'Papa',
+    isApproved: true,
+    isActive: true,
+    createdAt: 1000,
+  });
+  assert.equal(roommate.editPath, '/roommates/edit/rm-1');
+
+  const store = storeToUnifiedSellerListing({
+    id: 'st-1',
+    name: 'Campus Gadgets',
+    category: 'Electronics',
+    locationName: 'Epe Main Market',
+    isApproved: true,
+    isActive: true,
+    createdAt: 1000,
+  });
+  assert.equal(store.editPath, '/store/edit/st-1');
+  assert.equal(store.detailPath, '/store/st-1');
+});
+
+test('computeSellerAnalyticsSummary computes views, contacts, conversion rate, and top listings', () => {
+  const summary = computeSellerAnalyticsSummary([
+    {
+      id: '1',
+      _type: 'item',
+      collectionName: 'products',
+      title: 'Low Views',
+      subtitle: '₦5,000',
+      locationLabel: 'Epe',
+      isApproved: true,
+      isActive: true,
+      status: 'active',
+      viewCount: 20,
+      contactCount: 1,
+      createdAt: 1000,
+      detailPath: '/marketplace/1',
+    },
+    {
+      id: '2',
+      _type: 'item',
+      collectionName: 'products',
+      title: 'Top Performer',
+      subtitle: '₦25,000',
+      locationLabel: 'Epe',
+      isApproved: true,
+      isActive: true,
+      status: 'active',
+      viewCount: 80,
+      contactCount: 9,
+      createdAt: 1000,
+      detailPath: '/marketplace/2',
+    },
+  ]);
+
+  assert.equal(summary.totalViews, 100);
+  assert.equal(summary.totalContacts, 10);
+  assert.equal(summary.conversionRatePct, 10);
+  assert.equal(summary.topListings[0]?.id, '2');
+});
+

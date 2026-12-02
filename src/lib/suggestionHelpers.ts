@@ -117,7 +117,8 @@ export function buildSuggestionWhatsAppUrl(params: {
   return `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(message)}`;
 }
 
-const LOCAL_SUGGESTIONS_STORAGE_KEY = 'lasuedplug_my_suggestions_v1';
+const LOCAL_SUGGESTIONS_STORAGE_KEY = 'epemarketplug_my_suggestions_v1';
+const LEGACY_SUGGESTIONS_STORAGE_KEY = 'lasuedplug_my_suggestions_v1';
 
 export function parseStoredSuggestions(raw: string | null): AppSuggestion[] {
   if (!raw) return [];
@@ -145,9 +146,10 @@ export function loadLocalSuggestions(): AppSuggestion[] {
     if (typeof window === 'undefined' || !window.localStorage) {
       return [];
     }
-    return parseStoredSuggestions(
-      window.localStorage.getItem(LOCAL_SUGGESTIONS_STORAGE_KEY)
-    );
+    const raw =
+      window.localStorage.getItem(LOCAL_SUGGESTIONS_STORAGE_KEY) ||
+      window.localStorage.getItem(LEGACY_SUGGESTIONS_STORAGE_KEY);
+    return parseStoredSuggestions(raw);
   } catch {
     return [];
   }

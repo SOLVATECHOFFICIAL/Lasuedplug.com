@@ -454,8 +454,13 @@ test('buildContinuousHomeFeed extends infinitely across cycles without seam dupl
   const uniqueKeys = new Set(entries.map((e) => e.renderKey));
   assert.equal(uniqueKeys.size, 14);
 
-  const finiteSearch = buildContinuousHomeFeed(items, 14, {
+  const finiteNoRepeat = buildContinuousHomeFeed(items, 14, {
     allowLoop: false,
   });
-  assert.equal(finiteSearch.length, 4);
+  assert.equal(finiteNoRepeat.length, 4);
+  assert.deepEqual(
+    finiteNoRepeat.map((e) => e.item.id),
+    ['a', 'b', 'c', 'd']
+  );
+  assert.ok(finiteNoRepeat.every((e) => e.cycle === 0));
 });

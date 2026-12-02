@@ -60,54 +60,40 @@ export function AppShell({ children }: AppShellProps) {
     return () => unsubscribe();
   }, []);
 
-  // Cold-start resume: when launching cleanly on '/' at idx === 0, resume the user's last active deep page while keeping '/' in history
-  useEffect(() => {
-    if (hasAttemptedColdResumeRef.current || typeof window === 'undefined') {
-      return;
-    }
-    hasAttemptedColdResumeRef.current = true;
-
-    const navState = location.state as { explicitNav?: boolean } | null;
-    if (navState?.explicitNav) {
-      return;
-    }
-
-    const routeKey = buildRouteKey(location.pathname, location.search);
-    const historyIdx =
-      window.history.state &&
-      typeof (window.history.state as { idx?: unknown }).idx === 'number'
-        ? (window.history.state as { idx: number }).idx
-        : 0;
-
-    if (
-      routeKey === '/' &&
-      (historyIdx === 0 || location.key === 'default')
-    ) {
-      const resumeRoute = getColdResumeRoute(routeKey);
-      if (resumeRoute) {
-        navigate(resumeRoute);
-      }
-    }
-  }, [location.key, location.pathname, location.search, location.state, navigate]);
-
   useEffect(() => {
     if (typeof window === 'undefined') return;
     let rafId: number | null = null;
+
+    const flushScroll = () => {
+      if (isRestoringScrollRef.current) return;
+      const { key, routeKey } = currentLocationRef.current;
+      saveRouteScroll(key, routeKey, window.scrollY);
+    };
 
     const handleScroll = () => {
       if (isRestoringScrollRef.current) return;
       if (rafId !== null) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = null;
-        if (isRestoringScrollRef.current) return;
-        const { key, routeKey } = currentLocationRef.current;
-        saveRouteScroll(key, routeKey, window.scrollY);
+        flushScroll();
       });
     };
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushScroll();
+      }
+    };
+
     window.addEventListener('scroll', handleScroll, { passive: true });
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', flushScroll);
+    window.addEventListener('beforeunload', flushScroll);
     return () => {
       window.removeEventListener('scroll', handleScroll);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', flushScroll);
+      window.removeEventListener('beforeunload', flushScroll);
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
   }, []);
@@ -115,24 +101,55 @@ export function AppShell({ children }: AppShellProps) {
   useLayoutEffect(() => {
     if (typeof window === 'undefined') return;
     const routeKey = buildRouteKey(location.pathname, location.search);
-    recordInAppRoute(routeKey, navigationType);
-    saveLastActiveRoute(routeKey);
-
-    const pathnameChanged = prevPathnameRef.current !== location.pathname;
-    prevPathnameRef.current = location.pathname;
 
     const navState = location.state as {
       resetScrollToTop?: boolean;
       freshFeed?: boolean;
+      explicitNav?: boolean;
+      coldResumed?: boolean;
+      navigatingBack?: boolean;
     } | null;
+
+    // Cold-start resume: evaluate BEFORE recordInAppRoute/saveLastActiveRoute so the persisted trail & last route remain intact
+    if (!hasAttemptedColdResumeRef.current) {
+      hasAttemptedColdResumeRef.current = true;
+      const historyIdx =
+        window.history.state &&
+        typeof (window.history.state as { idx?: unknown }).idx === 'number'
+          ? (window.history.state as { idx: number }).idx
+          : 0;
+
+      if (
+        !navState?.explicitNav &&
+        routeKey === '/' &&
+        (historyIdx === 0 || location.key === 'default')
+      ) {
+        const resumeRoute = getColdResumeRoute(routeKey);
+        if (resumeRoute) {
+          navigate(resumeRoute, { state: { coldResumed: true } });
+          return;
+        }
+      }
+    }
+
+    const effectiveNavType = navState?.navigatingBack ? 'POP' : navigationType;
+    recordInAppRoute(routeKey, effectiveNavType);
+    saveLastActiveRoute(routeKey);
+
+    const pathnameChanged = prevPathnameRef.current !== location.pathname;
+    prevPathnameRef.current = location.pathname;
 
     const shouldRestoreFeedOnReturn =
       isPrimaryFeedPath(location.pathname) &&
       !navState?.freshFeed &&
       hasSavedFeedStateForRoute(location.key, routeKey);
 
+    const shouldTreatAsPopScroll =
+      effectiveNavType === 'POP' ||
+      (Boolean(navState?.coldResumed) && !navState?.resetScrollToTop);
+
     const action = getScrollActionForNavigation({
-      navigationType,
+      navigationType: shouldTreatAsPopScroll ? 'POP' : effectiveNavType,
       pathnameChanged,
       shouldRestoreOnReturn: shouldRestoreFeedOnReturn,
       explicitResetToTop: Boolean(navState?.resetScrollToTop),
@@ -253,7 +270,7 @@ export function AppShell({ children }: AppShellProps) {
 
   if (showMaintenanceGate) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-4 py-12 font-sans antialiased">
+      <div className="min-h-[100dvh] flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-4 py-12 font-sans antialiased">
           <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-8 text-center space-y-5">
             <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
               <Wrench className="w-7 h-7" aria-hidden="true" />
@@ -286,7 +303,7 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <div
       onClickCapture={handleCaptureScrollBeforeNavigation}
-      className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans antialiased overflow-x-clip"
+      className="min-h-[100dvh] flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans antialiased overflow-x-clip"
     >
       <Navbar />
         {maintenanceMode && isAdminSession && (
@@ -327,7 +344,7 @@ export function AppShell({ children }: AppShellProps) {
             </div>
           </div>
         )}
-        <main className="flex-1 w-full pb-20 md:pb-0">{children}</main>
+        <main className="flex-1 w-full min-w-0 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
         <Footer />
         <MobileNav />
     </div>

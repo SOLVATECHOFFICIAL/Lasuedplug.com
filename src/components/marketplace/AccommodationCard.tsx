@@ -45,13 +45,13 @@ export const AccommodationCard = memo(function AccommodationCard({
     sellerSchool || accommodation.ownerSnapshot?.campus
   );
 
-  const handleWarmEntity = () => {
-    primeAccommodationIntoCache(accommodation, { idbOnly: true });
+  const handleWarmEntity = (persistLocal = false) => {
+    primeAccommodationIntoCache(accommodation, { idbOnly: !persistLocal });
     warmImages(accommodation.images, 4);
   };
 
   const handleTrackClick = () => {
-    handleWarmEntity();
+    handleWarmEntity(true);
     if (!accommodation.id) return;
     saveRecentlyViewed({
       id: accommodation.id,
@@ -88,9 +88,9 @@ export const AccommodationCard = memo(function AccommodationCard({
       <Link
         to={`/accommodation/${accommodation.id}`}
         onClick={handleTrackClick}
-        onMouseEnter={handleWarmEntity}
-        onTouchStart={handleWarmEntity}
-        onFocus={handleWarmEntity}
+        onMouseEnter={() => handleWarmEntity(false)}
+        onTouchStart={() => handleWarmEntity(false)}
+        onFocus={() => handleWarmEntity(false)}
         className="block h-full focus:outline-none"
       >
         <Card

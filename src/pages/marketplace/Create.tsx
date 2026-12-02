@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   AlertCircle,
-  ArrowLeft,
   Clock,
   Globe,
   Loader2,
@@ -22,6 +21,7 @@ import {
   resolveAccountType,
   shouldAutoApproveListing,
 } from '../../lib/authHelpers';
+import { notifyFollowersOfNewListing } from '../../lib/alertTriggerService';
 import { invalidateFastCachePrefix } from '../../lib/fastCache';
 import { invalidatePublicFeedCaches } from '../../lib/syncCache';
 import { db } from '../../lib/firebase';
@@ -42,6 +42,7 @@ import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Button } from '../../components/ui/Button';
+import { BackButton } from '../../components/ui/BackButton';
 import { ImageUploadGrid } from '../../components/forms/ImageUploadGrid';
 import { LocationPinField } from '../../components/forms/LocationPinField';
 
@@ -483,6 +484,7 @@ export function MarketplaceCreate() {
 
       const productsCol = collection(db, 'products');
       const docRef = doc(productsCol);
+      let createdListingId = docRef.id;
 
       try {
         await setDoc(docRef, payload);
@@ -508,6 +510,7 @@ export function MarketplaceCreate() {
 
           if (!alreadySavedByUs) {
             const freshRef = doc(productsCol);
+            createdListingId = freshRef.id;
             await setDoc(freshRef, payload);
           }
         } else {
@@ -518,6 +521,14 @@ export function MarketplaceCreate() {
       invalidateFastCachePrefix('seller_dash:');
       if (isAutoApproved) {
         invalidatePublicFeedCaches();
+        void notifyFollowersOfNewListing({
+          sellerId: user.uid,
+          sellerName:
+            profile?.fullName || user.displayName || 'Epe Market Plug Seller',
+          storeName: selectedStore?.name,
+          listingTitle: title.trim(),
+          link: `/marketplace/${createdListingId}`,
+        });
         showToast('Listing published and live immediately!', 'success');
       } else {
         showToast(
@@ -622,13 +633,7 @@ export function MarketplaceCreate() {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-10 pb-24 md:pb-12 space-y-6">
       <div className="space-y-2">
-        <Link
-          to="/marketplace"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Marketplace</span>
-        </Link>
+        <BackButton fallbackPath="/marketplace" fallbackLabel="Back to Marketplace" />
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
           Post a Listing
         </h1>
@@ -812,7 +817,7 @@ export function MarketplaceCreate() {
                   ? 'Describe your service experience, turnaround time, availability, and what is included...'
                   : 'Describe condition, specs, size, defects, or what is included...'
               }
-              className={`block w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border rounded-lg shadow-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-all duration-200 focus:outline-none focus:ring-2 ${
+              className={`block w-full min-w-0 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border rounded-lg shadow-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-all duration-200 focus:outline-none focus:ring-2 ${
                 fieldErrors.description
                   ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
                   : 'border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-blue-500'
@@ -1149,7 +1154,7 @@ export function MarketplaceCreate() {
                           setOpeningTimeStart(e.target.value);
                           clearFieldError('openingHours');
                         }}
-                        className="block w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className="block w-full min-w-0 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1168,7 +1173,7 @@ export function MarketplaceCreate() {
                           setOpeningTimeEnd(e.target.value);
                           clearFieldError('openingHours');
                         }}
-                        className="block w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className="block w-full min-w-0 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                       />
                     </div>
                   </div>

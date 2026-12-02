@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Bike,
   Building2,
   Check,
   CheckCircle2,
@@ -43,6 +44,7 @@ const MODULE_FILTERS: Array<{ id: 'all' | AdminModuleType; label: string }> = [
   { id: 'room', label: 'Room' },
   { id: 'roommate', label: 'Roommate' },
   { id: 'store', label: 'Store' },
+  { id: 'rider', label: 'Rider' },
 ];
 
 function AdminModuleBadge({ type }: { type: AdminModuleType }) {
@@ -73,6 +75,13 @@ function AdminModuleBadge({ type }: { type: AdminModuleType }) {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/70">
           <StoreIcon className="w-3 h-3" aria-hidden="true" />
+          <span>{label}</span>
+        </span>
+      );
+    case 'rider':
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
+          <Bike className="w-3 h-3" aria-hidden="true" />
           <span>{label}</span>
         </span>
       );
@@ -141,6 +150,7 @@ export function AdminListings() {
       room: 0,
       roommate: 0,
       store: 0,
+      rider: 0,
     };
     for (const item of items) {
       counts[item._type] += 1;

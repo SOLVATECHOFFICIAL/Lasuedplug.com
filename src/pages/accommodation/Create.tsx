@@ -1,7 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft,
   Building2,
   Check,
   Lock,
@@ -21,12 +20,14 @@ import {
   resolveAccountType,
   shouldAutoApproveListing,
 } from '../../lib/authHelpers';
+import { notifyFollowersOfNewListing } from '../../lib/alertTriggerService';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { AccommodationType } from '../../types';
 import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
+import { BackButton } from '../../components/ui/BackButton';
 import { ImageUploadGrid } from '../../components/forms/ImageUploadGrid';
 import { LocationPinField } from '../../components/forms/LocationPinField';
 
@@ -120,7 +121,7 @@ export function AccommodationCreate() {
 
       const isAutoApproved = shouldAutoApproveListing(profile);
 
-      await createAccommodation({
+      const createdAccId = await createAccommodation({
         ownerId: user.uid,
         type,
         title: title.trim(),
@@ -148,6 +149,16 @@ export function AccommodationCreate() {
         },
       });
 
+      if (isAutoApproved) {
+        void notifyFollowersOfNewListing({
+          sellerId: user.uid,
+          sellerName:
+            profile?.fullName || user.displayName || 'Epe Market Plug Host',
+          listingTitle: title.trim(),
+          link: `/accommodation/${createdAccId}`,
+        });
+      }
+
       showToast(
         isAutoApproved
           ? 'Accommodation published and live immediately!'
@@ -171,13 +182,10 @@ export function AccommodationCreate() {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 pb-24 md:pb-12 space-y-6">
       <div>
-        <Link
-          to="/accommodation"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Accommodation</span>
-        </Link>
+        <BackButton
+          fallbackPath="/accommodation"
+          fallbackLabel="Back to Accommodation"
+        />
       </div>
 
       <div className="space-y-1">

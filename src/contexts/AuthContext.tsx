@@ -244,6 +244,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const cachedProfile = getFastCache<UserProfile>(`user_profile:${firebaseUser.uid}`);
       if (cachedProfile && !isAccountSuspended(cachedProfile)) {
+        primeUserProfilePic(firebaseUser.uid, getUserAvatarUrl(cachedProfile));
         setProfile(cachedProfile);
         setLoading(false);
       }
@@ -301,6 +302,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (loadedProfile && !initialSnapshotHandled) {
+          primeUserProfilePic(firebaseUser.uid, getUserAvatarUrl(loadedProfile));
           setProfile(loadedProfile);
           setFastCache(`user_profile:${firebaseUser.uid}`, loadedProfile);
         }
@@ -794,6 +796,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           };
           setProfile(nextProfile);
           setFastCache(`user_profile:${user.uid}`, nextProfile);
+          primeUserProfilePic(user.uid, getUserAvatarUrl(nextProfile));
         } else {
           const existingSnap = await getDoc(userRef);
           if (existingSnap.exists()) {
@@ -805,6 +808,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             };
             setProfile(nextProfile);
             setFastCache(`user_profile:${user.uid}`, nextProfile);
+            primeUserProfilePic(user.uid, getUserAvatarUrl(nextProfile));
           } else {
             const baseProfile = buildNewUserProfile({
               uid: user.uid,
@@ -825,6 +829,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             };
             setProfile(nextProfile);
             setFastCache(`user_profile:${user.uid}`, nextProfile);
+            primeUserProfilePic(user.uid, getUserAvatarUrl(nextProfile));
           }
         }
         invalidateFastCache(`user_trust_v2:${user.uid}`);

@@ -2,7 +2,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 're
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
-  ArrowLeft,
+  BadgeCheck,
   Clock,
   Globe,
   Loader2,
@@ -13,7 +13,11 @@ import {
 } from 'lucide-react';
 import { getProductById } from '../../lib/marketplaceService';
 import { updateSellerListing } from '../../lib/sellerService';
-import { parseOpeningHoursRange, resolveAccountType } from '../../lib/authHelpers';
+import {
+  parseOpeningHoursRange,
+  resolveAccountType,
+  shouldAutoApproveListing,
+} from '../../lib/authHelpers';
 import {
   getCategoriesForAdType,
   getCategoryName,
@@ -33,6 +37,7 @@ import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Button } from '../../components/ui/Button';
+import { BackButton } from '../../components/ui/BackButton';
 import { Loading } from '../../components/feedback/Loading';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { ImageUploadGrid } from '../../components/forms/ImageUploadGrid';
@@ -57,6 +62,7 @@ export function MarketplaceEdit() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
   const { showToast } = useToast();
+  const isAutoApproved = shouldAutoApproveListing(profile);
 
   const initialCached = id ? getFastCache<Product>(`product:${id}`) : null;
   const [listing, setListing] = useState<Product | null>(initialCached);
@@ -404,6 +410,7 @@ export function MarketplaceEdit() {
           adType === 'item'
             ? effectiveLocationType === 'online' || hasDelivery
             : effectiveServiceLocation === 'online',
+        isApproved: isAutoApproved,
         sellerSnapshot: {
           fullName:
             listing.sellerSnapshot?.fullName ||
@@ -427,6 +434,11 @@ export function MarketplaceEdit() {
             ? { profilePic: listing.sellerSnapshot.profilePic }
             : {}),
         },
+      }, {
+        sellerId: user.uid,
+        previousPrice: listing.price,
+        previousQuantity: listing.quantity,
+        previousStatus: listing.status,
       });
 
       invalidateFastCache(`product:${listing.id}`);
@@ -434,7 +446,9 @@ export function MarketplaceEdit() {
       invalidateFastCachePrefix('mkt_');
       invalidateFastCachePrefix('seller_dash:');
       showToast(
-        'Listing updated! It is now hidden pending Admin re-approval.',
+        isAutoApproved
+          ? 'Listing updated and live immediately!'
+          : 'Listing updated! It is now hidden pending Admin re-approval.',
         'success'
       );
       navigate('/dashboard/seller');
@@ -480,11 +494,12 @@ export function MarketplaceEdit() {
               This listing may have been deleted or does not exist.
             </p>
           </div>
-          <Link to="/dashboard/seller">
-            <Button variant="primary" size="sm">
-              Back to Seller Dashboard
-            </Button>
-          </Link>
+          <div className="flex justify-center">
+            <BackButton
+              fallbackPath="/dashboard/seller"
+              fallbackLabel="Back to Seller Dashboard"
+            />
+          </div>
         </Card>
       </div>
     );
@@ -503,11 +518,12 @@ export function MarketplaceEdit() {
               You can only edit listings created by your account.
             </p>
           </div>
-          <Link to="/dashboard/seller">
-            <Button variant="primary" size="sm">
-              Back to Seller Dashboard
-            </Button>
-          </Link>
+          <div className="flex justify-center">
+            <BackButton
+              fallbackPath="/dashboard/seller"
+              fallbackLabel="Back to Seller Dashboard"
+            />
+          </div>
         </Card>
       </div>
     );
@@ -518,13 +534,10 @@ export function MarketplaceEdit() {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 pb-24 md:pb-12 space-y-6">
       <div>
-        <Link
-          to="/dashboard/seller"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Seller Dashboard</span>
-        </Link>
+        <BackButton
+          fallbackPath="/dashboard/seller"
+          fallbackLabel="Back to Seller Dashboard"
+        />
       </div>
 
       <div className="space-y-1">
@@ -536,18 +549,29 @@ export function MarketplaceEdit() {
         </p>
       </div>
 
-      {/* Bold Red Security Warning Banner */}
-      <div
-        role="alert"
-        className="p-4 rounded-xl bg-red-50 dark:bg-red-950/50 border-2 border-red-300 dark:border-red-800 flex items-start gap-3 text-red-800 dark:text-red-200 shadow-sm"
-      >
-        <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
-        <p className="text-sm font-bold leading-relaxed">
-          ⚠️ WARNING: Editing this listing will hide it from the public marketplace
-          until an Admin re-approves it. Please ensure all details are correct before
-          saving.
-        </p>
-      </div>
+      {isAutoApproved ? (
+        <div
+          role="status"
+          className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 flex items-start gap-3 text-emerald-900 dark:text-emerald-200 shadow-sm"
+        >
+          <BadgeCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+          <p className="text-sm font-medium leading-relaxed">
+            Verified account: your edits are published live immediately without waiting for Admin approval.
+          </p>
+        </div>
+      ) : (
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-red-50 dark:bg-red-950/50 border-2 border-red-300 dark:border-red-800 flex items-start gap-3 text-red-800 dark:text-red-200 shadow-sm"
+        >
+          <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+          <p className="text-sm font-bold leading-relaxed">
+            WARNING: Editing this listing will hide it from the public marketplace
+            until an Admin re-approves it. Please ensure all details are correct before
+            saving.
+          </p>
+        </div>
+      )}
 
       <Card hoverable={false}>
         <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-6">
@@ -588,7 +612,7 @@ export function MarketplaceEdit() {
                 setDescription(e.target.value);
                 clearFieldError('description');
               }}
-              className={`block w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border rounded-lg shadow-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 ${
+              className={`block w-full min-w-0 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border rounded-lg shadow-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 ${
                 fieldErrors.description
                   ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
                   : 'border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-blue-500'
@@ -836,7 +860,7 @@ export function MarketplaceEdit() {
                           setOpeningTimeStart(e.target.value);
                           clearFieldError('openingHours');
                         }}
-                        className="block w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className="block w-full min-w-0 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                       />
                     </div>
                     <div className="space-y-1">
@@ -855,7 +879,7 @@ export function MarketplaceEdit() {
                           setOpeningTimeEnd(e.target.value);
                           clearFieldError('openingHours');
                         }}
-                        className="block w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className="block w-full min-w-0 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                       />
                     </div>
                   </div>
@@ -942,10 +966,18 @@ export function MarketplaceEdit() {
               {submitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Saving &amp; Resetting Approval...</span>
+                  <span>
+                    {isAutoApproved
+                      ? 'Saving & Publishing Changes...'
+                      : 'Saving & Resetting Approval...'}
+                  </span>
                 </>
               ) : (
-                <span>Save Changes for Re-Approval</span>
+                <span>
+                  {isAutoApproved
+                    ? 'Save & Publish Changes'
+                    : 'Save Changes for Re-Approval'}
+                </span>
               )}
             </Button>
           </div>

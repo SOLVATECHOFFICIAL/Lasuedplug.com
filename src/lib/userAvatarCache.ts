@@ -8,11 +8,19 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { getUserAvatarUrl } from './authHelpers';
-import { getFastCache, setFastCache } from './fastCache';
+import {
+  CACHE_HYDRATED_EVENT,
+  getFastCache,
+  setFastCache,
+} from './fastCache';
+import { warmImage } from './imageCache';
 import { USER_DP_TTL_MS } from './syncCache';
 import { UserProfile } from '../types';
 
 const AVATAR_CACHE_TTL_MS = USER_DP_TTL_MS;
+// Store compressed Base64 avatars up to 65KB directly in localStorage so DPs paint synchronously on cold reloads
+const LOCAL_STORAGE_AVATAR_MAX_CHARS = 65_000;
+
 const memoryAvatarCache = new Map<string, string>();
 const inflightRequests = new Map<string, Promise<string>>();
 const subscribers = new Map<string, Set<(url: string) => void>>();
@@ -32,16 +40,44 @@ function isPlaceholderUid(uid: string): boolean {
   return uid.startsWith('test_') || uid.startsWith('seed_');
 }
 
+function readCachedAvatarSync(uid: string): string | null {
+  if (!uid || isPlaceholderUid(uid)) return null;
+
+  if (memoryAvatarCache.has(uid)) {
+    return memoryAvatarCache.get(uid) ?? null;
+  }
+
+  const dpCached = getFastCache<string>(`user_dp:${uid}`, AVATAR_CACHE_TTL_MS);
+  if (typeof dpCached === 'string') {
+    memoryAvatarCache.set(uid, dpCached);
+    if (dpCached && !dpCached.startsWith('data:')) {
+      void warmImage(dpCached);
+    }
+    return dpCached;
+  }
+
+  // Instant fallback from already-cached user profile or seller summary envelopes
+  const profileCached =
+    getFastCache<Partial<UserProfile>>(`user_profile:${uid}`, AVATAR_CACHE_TTL_MS) ||
+    getFastCache<Partial<UserProfile>>(`seller_public_user:${uid}`, AVATAR_CACHE_TTL_MS);
+  if (profileCached) {
+    const fallbackUrl = getUserAvatarUrl(profileCached);
+    if (fallbackUrl) {
+      memoryAvatarCache.set(uid, fallbackUrl);
+      if (!fallbackUrl.startsWith('data:')) {
+        void warmImage(fallbackUrl);
+      }
+      return fallbackUrl;
+    }
+  }
+
+  return null;
+}
+
 export function hasCachedUserProfilePic(uid?: string | null): boolean {
   const cleanUid = (uid || '').trim();
   if (!cleanUid || isPlaceholderUid(cleanUid)) return true;
-  if (memoryAvatarCache.has(cleanUid)) return true;
-  const cached = getFastCache<string>(`user_dp:${cleanUid}`, AVATAR_CACHE_TTL_MS);
-  if (typeof cached === 'string') {
-    memoryAvatarCache.set(cleanUid, cached);
-    return true;
-  }
-  return false;
+  return readCachedAvatarSync(cleanUid) !== null;
 }
 
 export function primeUserProfilePic(
@@ -52,10 +88,41 @@ export function primeUserProfilePic(
   if (!cleanUid) return;
   const cleanUrl = (avatarUrl || '').trim();
   memoryAvatarCache.set(cleanUid, cleanUrl);
-  // Keep Base64 data URIs in IndexedDB + RAM so localStorage quota never fills up
-  const isHeavyDataUri = cleanUrl.startsWith('data:') && cleanUrl.length > 1024;
+  if (cleanUrl && !cleanUrl.startsWith('data:')) {
+    void warmImage(cleanUrl);
+  }
+  const isHeavyDataUri =
+    cleanUrl.startsWith('data:') &&
+    cleanUrl.length > LOCAL_STORAGE_AVATAR_MAX_CHARS;
   setFastCache(`user_dp:${cleanUid}`, cleanUrl, { idbOnly: isHeavyDataUri });
   notifySubscribers(cleanUid, cleanUrl);
+}
+
+export function warmUserProfilePics(
+  uids: ReadonlyArray<string | undefined | null>,
+  maxCount = 24
+): void {
+  if (typeof window === 'undefined' || uids.length === 0) return;
+
+  let requested = 0;
+  const seen = new Set<string>();
+  for (const rawUid of uids) {
+    if (requested >= maxCount) break;
+    const cleanUid = (rawUid || '').trim();
+    if (!cleanUid || seen.has(cleanUid) || isPlaceholderUid(cleanUid)) continue;
+    seen.add(cleanUid);
+
+    const existing = readCachedAvatarSync(cleanUid);
+    if (existing !== null) {
+      if (existing && !existing.startsWith('data:')) {
+        void warmImage(existing);
+      }
+      continue;
+    }
+
+    requested += 1;
+    void getUserProfilePic(cleanUid);
+  }
 }
 
 async function flushAvatarBatch(): Promise<void> {
@@ -112,14 +179,9 @@ export async function getUserProfilePic(uid?: string | null): Promise<string> {
   const cleanUid = (uid || '').trim();
   if (!cleanUid || isPlaceholderUid(cleanUid)) return '';
 
-  if (memoryAvatarCache.has(cleanUid)) {
-    return memoryAvatarCache.get(cleanUid) || '';
-  }
-
-  const cached = getFastCache<string>(`user_dp:${cleanUid}`, AVATAR_CACHE_TTL_MS);
-  if (typeof cached === 'string') {
-    memoryAvatarCache.set(cleanUid, cached);
-    return cached;
+  const cachedSync = readCachedAvatarSync(cleanUid);
+  if (typeof cachedSync === 'string') {
+    return cachedSync;
   }
 
   if (!db) {
@@ -140,7 +202,7 @@ export async function getUserProfilePic(uid?: string | null): Promise<string> {
     if (!batchTimer) {
       batchTimer = setTimeout(() => {
         void flushAvatarBatch();
-      }, 15);
+      }, 10);
     }
   });
 
@@ -157,22 +219,22 @@ export function useUserProfilePic(
 
   const [resolvedUrl, setResolvedUrl] = useState<string>(() => {
     if (cleanUid) {
-      if (memoryAvatarCache.has(cleanUid)) {
-        return memoryAvatarCache.get(cleanUid) || cleanSnapshot;
+      const syncCached = readCachedAvatarSync(cleanUid);
+      if (syncCached) {
+        return syncCached;
       }
-      const cached = getFastCache<string>(
-        `user_dp:${cleanUid}`,
-        AVATAR_CACHE_TTL_MS
-      );
-      if (typeof cached === 'string' && cached) {
-        return cached;
-      }
+    }
+    if (cleanSnapshot && !cleanSnapshot.startsWith('data:')) {
+      void warmImage(cleanSnapshot);
     }
     return cleanSnapshot;
   });
 
   useEffect(() => {
     if (!cleanUid || isPlaceholderUid(cleanUid)) {
+      if (cleanSnapshot && !cleanSnapshot.startsWith('data:')) {
+        void warmImage(cleanSnapshot);
+      }
       setResolvedUrl(cleanSnapshot);
       return;
     }
@@ -187,36 +249,40 @@ export function useUserProfilePic(
     };
     listeners.add(listener);
 
-    if (memoryAvatarCache.has(cleanUid)) {
-      const mem = memoryAvatarCache.get(cleanUid) || '';
-      setResolvedUrl(mem || cleanSnapshot);
+    let active = true;
+    const syncCached = readCachedAvatarSync(cleanUid);
+    if (syncCached !== null) {
+      setResolvedUrl(syncCached || cleanSnapshot);
     } else {
-      const cached = getFastCache<string>(
-        `user_dp:${cleanUid}`,
-        AVATAR_CACHE_TTL_MS
-      );
-      if (typeof cached === 'string') {
-        memoryAvatarCache.set(cleanUid, cached);
-        setResolvedUrl(cached || cleanSnapshot);
-      } else {
-        if (cleanSnapshot) {
-          setResolvedUrl(cleanSnapshot);
+      if (cleanSnapshot) {
+        if (!cleanSnapshot.startsWith('data:')) {
+          void warmImage(cleanSnapshot);
         }
-        let active = true;
-        void getUserProfilePic(cleanUid).then((url) => {
-          if (active) {
-            setResolvedUrl(url || cleanSnapshot);
-          }
-        });
-        return () => {
-          active = false;
-          listeners?.delete(listener);
-        };
+        setResolvedUrl(cleanSnapshot);
       }
+      void getUserProfilePic(cleanUid).then((url) => {
+        if (active) {
+          setResolvedUrl(url || cleanSnapshot);
+        }
+      });
+    }
+
+    const handleHydrated = () => {
+      const hydrated = readCachedAvatarSync(cleanUid);
+      if (hydrated && active) {
+        setResolvedUrl(hydrated);
+      }
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener(CACHE_HYDRATED_EVENT, handleHydrated);
     }
 
     return () => {
+      active = false;
       listeners?.delete(listener);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener(CACHE_HYDRATED_EVENT, handleHydrated);
+      }
     };
   }, [cleanUid, cleanSnapshot]);
 

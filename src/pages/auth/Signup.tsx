@@ -14,6 +14,7 @@ import { AccountType } from '../../types';
 import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
+import { BackButton } from '../../components/ui/BackButton';
 import {
   resolveSubmittedSchoolValue,
   SchoolSelector,
@@ -120,12 +121,13 @@ export function SignupPage() {
   };
 
   return (
-    <div className="max-w-md mx-auto px-4 py-10 sm:py-14">
+    <div className="max-w-md mx-auto px-4 py-10 sm:py-14 space-y-4">
       <SeoHead
         title="Create Account"
         description="Join Epe Market Plug (Epe Marketplace) — connect with students, vocational trainees, and local businesses across LASUED, LASU, YABATECH Epe, Augustine University, and Epe."
         noIndex
       />
+      <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
       <Card hoverable={false} className="p-6 sm:p-8 space-y-6">
         <div className="text-center space-y-2">
           <img
@@ -139,7 +141,7 @@ export function SignupPage() {
             Create your account
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Join Epe Market Plug (Ekpemarketplace) to buy, sell, and prioritize sellers from your school.
+            Join Epe Market Plug (Epe Marketplace) to buy, sell, and prioritize sellers from your school.
           </p>
         </div>
 

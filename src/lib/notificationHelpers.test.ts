@@ -74,7 +74,7 @@ test('formatNotificationTime formats relative durations cleanly', () => {
   assert.equal(formatNotificationTime(null, now), 'Recently');
 });
 
-test('buildEditedListingUpdatePayload strictly enforces isApproved = false (Auto-Hide on Edit)', () => {
+test('buildEditedListingUpdatePayload defaults isApproved = false for unverified sellers and keeps true when verified', () => {
   const itemUpdate = buildEditedListingUpdatePayload({
     adType: 'item',
     title: '  Updated HP Laptop  ',
@@ -95,6 +95,25 @@ test('buildEditedListingUpdatePayload strictly enforces isApproved = false (Auto
   assert.equal(itemUpdate.title, 'Updated HP Laptop');
   assert.equal(itemUpdate.status, 'active');
   assert.equal(itemUpdate.isActive, true);
+
+  const verifiedItemUpdate = buildEditedListingUpdatePayload({
+    adType: 'item',
+    title: 'Updated HP Laptop',
+    description: 'Updated description for campus buyer',
+    categoryId: 'electronics',
+    subcategory: 'Laptops & Computers',
+    categoryName: 'Electronics & Gadgets',
+    images: ['data:image/jpeg;base64,xyz'],
+    priceType: 'fixed',
+    price: 50000,
+    quantity: 2,
+    whatsappNumber: '08012345678',
+    locationName: 'LASUED Main Gate',
+    hasDelivery: true,
+    isApproved: true,
+  });
+
+  assert.equal(verifiedItemUpdate.isApproved, true);
 
   const serviceUpdate = buildEditedListingUpdatePayload({
     adType: 'service',

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Home, MapPinOff, ShoppingBag, Store, Building2 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
+import { BackButton } from '../components/ui/BackButton';
 import { SeoHead } from '../components/seo/SeoHead';
 
 export function NotFound() {
@@ -27,12 +28,15 @@ export function NotFound() {
         This page went to the market and didn&apos;t come back.
       </p>
 
-      <Link to="/" className="w-full sm:w-auto mb-10">
-        <Button variant="primary" size="lg" className="w-full sm:w-auto px-8 py-3.5 text-base shadow-sm">
-          <Home className="w-5 h-5" aria-hidden="true" />
-          <span>Return to Home</span>
-        </Button>
-      </Link>
+      <div className="flex flex-wrap items-center justify-center gap-3 w-full sm:w-auto mb-10">
+        <BackButton fallbackPath="/" fallbackLabel="Go Back" />
+        <Link to="/" className="w-full sm:w-auto">
+          <Button variant="primary" size="lg" className="w-full sm:w-auto px-8 py-3.5 text-base shadow-sm">
+            <Home className="w-5 h-5" aria-hidden="true" />
+            <span>Return to Home</span>
+          </Button>
+        </Link>
+      </div>
 
       <div className="w-full pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-center gap-3 text-sm">
         <Link

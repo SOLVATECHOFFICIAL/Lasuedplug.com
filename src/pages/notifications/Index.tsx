@@ -10,8 +10,11 @@ import {
   CheckSquare,
   Flag,
   MessageCircle,
+  PackageCheck,
   ShieldCheck,
   Sparkles,
+  TrendingDown,
+  UserPlus,
 } from 'lucide-react';
 import {
   getUserNotifications,
@@ -36,6 +39,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { AppNotification } from '../../types';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { BackButton } from '../../components/ui/BackButton';
 import { Loading } from '../../components/feedback/Loading';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { SeoHead } from '../../components/seo/SeoHead';
@@ -48,6 +52,15 @@ function NotificationIcon({ type }: { type: AppNotification['type'] }) {
       return <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />;
     case 'enquiry_received':
       return <MessageCircle className="w-5 h-5 text-blue-600 shrink-0" />;
+    case 'price_drop':
+      return <TrendingDown className="w-5 h-5 text-emerald-600 shrink-0" />;
+    case 'restock':
+      return <PackageCheck className="w-5 h-5 text-indigo-600 shrink-0" />;
+    case 'new_listing':
+      return <UserPlus className="w-5 h-5 text-primary-600 shrink-0" />;
+    case 'promo_approved':
+    case 'promo_request':
+      return <Sparkles className="w-5 h-5 text-amber-600 shrink-0" />;
     case 'system':
     default:
       return <Sparkles className="w-5 h-5 text-primary-600 shrink-0" />;
@@ -198,6 +211,7 @@ export function NotificationsIndex() {
       />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-1">
+          <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
             Notifications
           </h1>

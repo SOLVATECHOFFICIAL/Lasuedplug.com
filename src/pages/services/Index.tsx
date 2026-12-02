@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { BackButton } from '../../components/ui/BackButton';
 import {
   Plus,
   Search,
@@ -523,6 +524,7 @@ export function ServicesIndex() {
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1 min-w-0">
+          <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
             Campus Services &amp; Stores
           </h1>
@@ -563,7 +565,7 @@ export function ServicesIndex() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search repairs, stores, printing, braiding, laundry..."
                 aria-label="Search campus services and stores"
-                className="w-full min-w-0 pl-9 pr-9 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+                className="w-full min-w-0 pl-9 pr-9 py-2.5 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
               />
               {searchQuery && (
                 <button

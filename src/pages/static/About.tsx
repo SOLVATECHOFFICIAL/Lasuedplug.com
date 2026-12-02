@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, Building2, ShieldCheck, ShoppingBag, Users } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { BackButton } from '../../components/ui/BackButton';
 import { SeoHead } from '../../components/seo/SeoHead';
 
 export function AboutPage() {
@@ -12,15 +13,18 @@ export function AboutPage() {
         description="Epe Marketplace — built for students, vocational trainees, local businesses, and residents across Epe to discover products, services, housing, and roommates."
       />
       <header className="space-y-3">
+        <div>
+          <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
+        </div>
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary-600 dark:text-primary-400">
           <Users className="w-4 h-4" />
           About Epe Market Plug
         </span>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-          Built for Everyone in Ekpemarketplace
+          Built for Everyone in Epe Marketplace
         </h1>
         <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-          Epe Market Plug (Ekpemarketplace) is a community discovery platform connecting
+          Epe Market Plug (Epe Marketplace) is a community discovery platform connecting
           students, trainees, artisans, local businesses, and residents across Epe —
           including LASUED, LASU, YABATECH Epe Campus, Augustine University, Government
           Technical College Odomola, Lagos State Agricultural Training Institute Araga,
@@ -39,7 +43,7 @@ export function AboutPage() {
             Independence Disclaimer
           </h2>
           <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-amber-100 leading-relaxed">
-            Epe Market Plug (Ekpemarketplace) is an independent community platform. It is NOT
+            Epe Market Plug (Epe Marketplace) is an independent community platform. It is NOT
             affiliated with, endorsed by, or operated by LASUED, LASU, YABATECH, Augustine
             University, or any government or private school in Epe.
           </p>

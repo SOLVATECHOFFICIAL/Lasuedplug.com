@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Database, Lock, ShieldCheck } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
+import { BackButton } from '../../components/ui/BackButton';
 import { SeoHead } from '../../components/seo/SeoHead';
 
 export function PrivacyPage() {
@@ -11,6 +12,9 @@ export function PrivacyPage() {
         description="How Epe Market Plug (Epe Marketplace) collects, uses, and protects your personal information."
       />
       <header className="space-y-3">
+        <div>
+          <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
+        </div>
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary-600 dark:text-primary-400">
           <Lock className="w-4 h-4" />
           Data Protection & Privacy
@@ -19,7 +23,7 @@ export function PrivacyPage() {
           Privacy Policy
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          How Epe Market Plug (Ekpemarketplace) collects, uses, and protects your personal information.
+          How Epe Market Plug (Epe Marketplace) collects, uses, and protects your personal information.
         </p>
       </header>
 

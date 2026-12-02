@@ -59,6 +59,7 @@ const NAV_LINKS = [
   { name: 'Services', path: '/services' },
   { name: 'Accommodation', path: '/accommodation' },
   { name: 'Roommates', path: '/roommates' },
+  { name: 'Delivery', path: '/delivery' },
 ];
 
 export function Navbar() {
@@ -255,7 +256,7 @@ export function Navbar() {
     <header className="sticky top-0 z-50 bg-white dark:bg-slate-900">
       <OfflineBanner />
       <div className="border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto flex justify-between items-center px-3.5 sm:px-6 h-14 md:h-16 gap-2">
+        <div className="max-w-7xl mx-auto flex justify-between items-center px-3 sm:px-6 h-14 md:h-16 gap-1.5 sm:gap-2">
           {/* Left: Logo + Wordmark */}
           <Link
             to="/"
@@ -265,16 +266,16 @@ export function Navbar() {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }
             }}
-            className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0 group transition-all duration-200"
+            className="flex items-center gap-1.5 sm:gap-2.5 flex-1 md:flex-initial min-w-0 group transition-all duration-200"
           >
             <img
               src={LOGO_URL}
               alt={SITE_NAME}
-              loading="lazy"
-              decoding="async"
-              className="h-8 md:h-10 w-auto object-contain shrink-0"
+              loading="eager"
+              decoding="sync"
+              className="h-7 sm:h-8 md:h-10 w-auto object-contain shrink-0"
             />
-            <span className="font-display font-extrabold text-base sm:text-lg text-slate-900 dark:text-white tracking-tight group-hover:text-brand-blue dark:group-hover:text-blue-400 transition-colors duration-200 truncate">
+            <span className="font-display font-extrabold text-[15px] sm:text-lg text-slate-900 dark:text-white tracking-tight group-hover:text-brand-blue dark:group-hover:text-blue-400 transition-colors duration-200 truncate">
               {SITE_NAME}
             </span>
           </Link>
@@ -380,7 +381,7 @@ export function Navbar() {
                     <div
                       role="menu"
                       aria-label="Recent Notifications"
-                      className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg py-2 z-50"
+                      className="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg py-2 z-50"
                     >
                       {isAdminBellActive && (
                         <div
@@ -570,7 +571,7 @@ export function Navbar() {
                   <div
                     role="menu"
                     aria-label="User account options"
-                    className="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md py-1.5 z-50"
+                    className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-1.5rem)] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md py-1.5 z-50"
                   >
                     <div className="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800">
                       <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
@@ -669,14 +670,14 @@ export function Navbar() {
           </div>
 
           {/* Mobile Right Controls */}
-          <div className="flex md:hidden items-center gap-1.5 shrink-0">
+          <div className="flex md:hidden items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               title={isDark ? 'Light mode' : 'Dark mode'}
               data-testid="theme-toggle-mobile"
-              className="w-10 h-10 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-amber-300 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-200 active:scale-95 shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-amber-300 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-200 active:scale-95 shrink-0"
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -687,11 +688,11 @@ export function Navbar() {
                 onClick={() => void installPwa()}
                 aria-label="Install App"
                 data-testid="navbar-install-app-mobile"
-                className="inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-full bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold shadow-sm transition-all duration-200 active:scale-95 disabled:opacity-60 shrink-0"
+                className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[40px] px-2 sm:px-2.5 py-1.5 rounded-full bg-primary-600 hover:bg-primary-700 text-white text-[11px] sm:text-xs font-semibold shadow-sm transition-all duration-200 active:scale-95 disabled:opacity-60 shrink-0"
               >
                 <Download className="w-3.5 h-3.5 shrink-0" />
                 <span>
-                  Install<span className="hidden min-[400px]:inline"> App</span>
+                  Install<span className="hidden min-[410px]:inline"> App</span>
                 </span>
               </button>
             )}
@@ -704,11 +705,11 @@ export function Navbar() {
                       ? `Notifications (${totalBadgeCount} unread)`
                       : 'Notifications'
                   }
-                  className="relative w-11 h-11 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-200 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-200 active:scale-95"
+                  className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-200 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-200 active:scale-95 shrink-0"
                 >
                   <Bell className="w-4 h-4" />
                   {totalBadgeCount > 0 && (
-                    <span className="absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center leading-none">
+                    <span className="absolute top-0 right-0 min-w-[16px] h-[16px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center leading-none">
                       {totalBadgeCount > 99 ? '99+' : totalBadgeCount}
                     </span>
                   )}
@@ -716,7 +717,7 @@ export function Navbar() {
                 <Link
                   to="/dashboard/profile"
                   aria-label="Go to profile"
-                  className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden transition-all duration-200 active:scale-95 shrink-0"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center overflow-hidden transition-all duration-200 active:scale-95 shrink-0"
                 >
                   <UserAvatar
                     uid={user.uid}
@@ -732,7 +733,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="min-h-[48px] min-w-[48px] -mr-2 flex items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all duration-200 active:scale-95"
+              className="min-h-[44px] min-w-[44px] -mr-1.5 sm:-mr-2 flex items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all duration-200 active:scale-95 shrink-0"
               aria-label="Open menu"
               aria-expanded={mobileMenuOpen}
             >
@@ -748,7 +749,7 @@ export function Navbar() {
           role="dialog"
           aria-modal="true"
           aria-label="Mobile Navigation Menu"
-          className="md:hidden fixed inset-0 z-50 bg-white dark:bg-slate-900 flex flex-col justify-between p-6 overflow-y-auto"
+          className="md:hidden fixed inset-0 z-50 bg-white dark:bg-slate-900 flex flex-col justify-between px-5 sm:p-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] overflow-y-auto"
         >
           <div className="space-y-6">
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
@@ -761,16 +762,16 @@ export function Navbar() {
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }
                 }}
-                className="flex items-center gap-2.5"
+                className="flex items-center gap-2.5 min-w-0"
               >
                 <img
                   src={LOGO_URL}
                   alt={SITE_NAME}
-                  loading="lazy"
-                  decoding="async"
-                  className="h-10 w-auto object-contain"
+                  loading="eager"
+                  decoding="sync"
+                  className="h-9 sm:h-10 w-auto object-contain shrink-0"
                 />
-                <span className="font-display font-extrabold text-lg text-slate-900 dark:text-white tracking-tight">
+                <span className="font-display font-extrabold text-lg text-slate-900 dark:text-white tracking-tight truncate">
                   {SITE_NAME}
                 </span>
               </Link>

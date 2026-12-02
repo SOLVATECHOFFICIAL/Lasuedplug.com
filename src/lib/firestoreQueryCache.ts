@@ -1,4 +1,4 @@
-const MISSING_INDEX_STORAGE_KEY = 'lasuedplug_missing_indexes_v1';
+const MISSING_INDEX_STORAGE_KEY = 'epemarketplug_missing_indexes_v1';
 
 const missingIndexKeys = new Set<string>();
 const inflightQueries = new Map<string, Promise<unknown>>();

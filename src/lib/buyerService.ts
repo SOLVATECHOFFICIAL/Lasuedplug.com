@@ -139,7 +139,8 @@ export async function toggleFavorite(
   userId: string,
   listingId: string,
   listingType: 'item' | 'service' | 'product',
-  isFavorited: boolean
+  isFavorited: boolean,
+  sellerId?: string
 ): Promise<boolean> {
   if (!db) {
     throw new Error('Firebase is not configured. Check .env.local.');
@@ -177,6 +178,7 @@ export async function toggleFavorite(
       userId: cleanUser,
       listingId: cleanListing,
       listingType,
+      ...(sellerId?.trim() ? { sellerId: sellerId.trim() } : {}),
       createdAt: serverTimestamp(),
     };
     await setDoc(doc(db, 'favorites', deterministicId), payload);

@@ -2,13 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildRouteKey,
+  getColdResumeRoute,
   getPreviousInAppRoute,
   getSavedRouteScroll,
   getSavedRouteViewState,
   getScrollActionForNavigation,
   hasInAppBackHistory,
+  isResumableRoute,
   recordInAppRoute,
   resetFeedScrollStateForTests,
+  saveLastActiveRoute,
   saveRouteScroll,
   saveRouteViewState,
 } from './feedScrollState';
@@ -63,6 +66,15 @@ test('getScrollActionForNavigation resets on pathname change PUSH/REPLACE and re
     }),
     'reset-top'
   );
+  // Returning to a feed tab via PUSH preserves scroll when saved feed state exists
+  assert.equal(
+    getScrollActionForNavigation({
+      navigationType: 'PUSH',
+      pathnameChanged: true,
+      shouldRestoreOnReturn: true,
+    }),
+    'restore'
+  );
   // Filter search param replace inside the same feed does NOT jump scroll
   assert.equal(
     getScrollActionForNavigation({
@@ -107,4 +119,15 @@ test('in-app route trail tracks multi-step forward and back navigation cleanly',
 
   recordInAppRoute('/services?tab=stores', 'POP');
   assert.equal(getPreviousInAppRoute('/services?tab=stores'), '/');
+});
+
+test('isResumableRoute filters out auth and admin paths and cold resume degrades gracefully', () => {
+  resetFeedScrollStateForTests();
+  assert.equal(isResumableRoute('/marketplace/p-1'), true);
+  assert.equal(isResumableRoute('/seller/u-1'), true);
+  assert.equal(isResumableRoute('/login'), false);
+  assert.equal(isResumableRoute('/admin/settings'), false);
+
+  saveLastActiveRoute('/marketplace/p-1');
+  assert.equal(getColdResumeRoute('/marketplace/p-1'), null);
 });

@@ -34,6 +34,19 @@ export function useSafeGoBack(fallbackPath: string) {
       fallbackTimerRef.current = null;
     }
 
+    const navState = location.state as { coldResumed?: boolean } | null;
+
+    if (navState?.coldResumed && previousRoute) {
+      navigate(previousRoute, {
+        state: {
+          navigatingBack: true,
+          coldResumed: previousRoute !== '/',
+          explicitNav: previousRoute === '/',
+        },
+      });
+      return;
+    }
+
     const latestHistoryIdx =
       typeof window !== 'undefined' &&
       window.history.state &&
@@ -65,15 +78,34 @@ export function useSafeGoBack(fallbackPath: string) {
           fallbackTimerRef.current = null;
           const afterRoute = `${window.location.pathname}${window.location.search}`;
           if (afterRoute === beforeRoute) {
-            navigate(previousRoute || fallbackPath, { replace: true });
+            navigate(previousRoute || fallbackPath, {
+              replace: true,
+              state: previousRoute
+                ? { navigatingBack: true, explicitNav: previousRoute === '/' }
+                : undefined,
+            });
           }
         }, 280);
       }
       return;
     }
 
-    navigate(previousRoute || fallbackPath);
-  }, [currentRouteKey, fallbackPath, location.key, navigate, previousRoute]);
+    navigate(
+      previousRoute || fallbackPath,
+      previousRoute
+        ? {
+            state: { navigatingBack: true, explicitNav: previousRoute === '/' },
+          }
+        : undefined
+    );
+  }, [
+    currentRouteKey,
+    fallbackPath,
+    location.key,
+    location.state,
+    navigate,
+    previousRoute,
+  ]);
 
   return {
     canGoBack,

@@ -94,8 +94,12 @@ export interface Product {
   status: 'active' | 'sold' | 'unavailable';
   isApproved: boolean;
   isActive: boolean;
+  isFeatured?: boolean;
+  featuredUntil?: any;
+  featuredPriority?: number;
   needsAiReview?: boolean;
   createdAt: any;
+  updatedAt?: any;
   viewCount?: number;
   contactCount?: number;
   sellerSnapshot?: {
@@ -126,9 +130,14 @@ export interface Store {
   longitude?: number;
   trustScore?: number;
   reviewCount?: number;
+  status?: 'active' | 'unavailable';
   isApproved: boolean;
   isActive: boolean;
+  isFeatured?: boolean;
+  featuredUntil?: any;
+  featuredPriority?: number;
   createdAt: any;
+  updatedAt?: any;
   ownerSnapshot?: {
     fullName: string;
     isVerified: boolean;
@@ -200,9 +209,16 @@ export interface Accommodation {
   amenities: string[];
   images: string[];
   whatsappNumber: string;
+  status?: 'active' | 'rented' | 'unavailable';
   isApproved: boolean;
   isActive: boolean;
+  isFeatured?: boolean;
+  featuredUntil?: any;
+  featuredPriority?: number;
   createdAt: any;
+  updatedAt?: any;
+  viewCount?: number;
+  contactCount?: number;
   ownerSnapshot?: {
     fullName: string;
     isVerified: boolean;
@@ -231,9 +247,13 @@ export interface RoommateRequest {
   preferences: string;
   images: string[];
   whatsappNumber: string;
+  status?: 'active' | 'rented' | 'unavailable';
   isApproved: boolean;
   isActive: boolean;
   createdAt: any;
+  updatedAt?: any;
+  viewCount?: number;
+  contactCount?: number;
   userSnapshot?: {
     fullName: string;
     isVerified: boolean;
@@ -275,6 +295,7 @@ export interface Favorite {
   userId: string;
   listingId: string;
   listingType: 'item' | 'service' | 'product';
+  sellerId?: string;
   createdAt: any;
 }
 
@@ -291,6 +312,11 @@ export type NotificationType =
   | 'listing_approved'
   | 'listing_rejected'
   | 'enquiry_received'
+  | 'price_drop'
+  | 'restock'
+  | 'new_listing'
+  | 'promo_request'
+  | 'promo_approved'
   | 'system';
 
 export interface AppNotification {
@@ -316,4 +342,62 @@ export interface VerificationRequest {
   status: VerificationStatus;
   createdAt: any;
   reviewedAt?: any;
+}
+
+export interface FollowRecord {
+  id?: string;
+  followerId: string;
+  targetId: string;
+  ownerId: string;
+  targetType: 'user' | 'store';
+  targetName: string;
+  targetImage?: string;
+  createdAt: any;
+}
+
+export type DeliveryVehicleType = 'bike' | 'keke' | 'foot' | 'car';
+
+export interface DeliveryRider {
+  id?: string;
+  userId: string;
+  fullName: string;
+  phone: string;
+  zones: string[];
+  vehicleType: DeliveryVehicleType;
+  baseFeeFrom?: number;
+  notes?: string;
+  isAvailable: boolean;
+  isApproved: boolean;
+  isActive: boolean;
+  createdAt: any;
+  updatedAt?: any;
+  userSnapshot?: {
+    fullName: string;
+    isVerified: boolean;
+    profilePic?: string;
+    accountType?: AccountType;
+    campus?: string;
+  };
+}
+
+export type PromoPackageDays = 3 | 7 | 14;
+export type PromoTargetType = 'item' | 'service' | 'store' | 'accommodation';
+export type PromoRequestStatus = 'pending' | 'approved' | 'rejected' | 'expired';
+
+export interface PromoRequest {
+  id?: string;
+  sellerId: string;
+  sellerName: string;
+  targetId: string;
+  targetType: PromoTargetType;
+  targetTitle: string;
+  targetImage?: string;
+  packageDays: PromoPackageDays;
+  priceNaira: number;
+  note?: string;
+  status: PromoRequestStatus;
+  featuredUntil?: any;
+  createdAt: any;
+  reviewedAt?: any;
+  reviewedBy?: string;
 }

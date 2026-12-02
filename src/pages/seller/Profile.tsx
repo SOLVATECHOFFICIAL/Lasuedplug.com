@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -12,6 +12,8 @@ import {
   MessageCircle,
   PackageOpen,
   User as UserIcon,
+  UserCheck,
+  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -24,7 +26,13 @@ import {
   getFastCacheEnvelope,
   setFastCache,
 } from '../../lib/fastCache';
+import { compactListingsForCache } from '../../lib/firestoreQueryCache';
 import { formatNigerianWhatsAppDigits } from '../../lib/marketplaceHelpers';
+import {
+  getTargetFollowerCount,
+  isFollowingTarget,
+  toggleFollowTarget,
+} from '../../lib/followService';
 import { fetchReviewsForTarget } from '../../lib/reviewService';
 import {
   getApprovedProductsBySeller,
@@ -91,6 +99,47 @@ export function SellerProfile() {
   );
   const [error, setError] = useState<string | null>(null);
   const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [followerCount, setFollowerCount] = useState(0);
+  const [followBusy, setFollowBusy] = useState(false);
+
+  const sellerRef = useRef(seller);
+  sellerRef.current = seller;
+
+  useLayoutEffect(() => {
+    setError(null);
+    if (!uid) {
+      setSeller(null);
+      setStores([]);
+      setProducts([]);
+      setReviews([]);
+      setLoading(false);
+      return;
+    }
+    const cached = getFastCache<CachedSellerProfile>(`seller_profile:${uid}`);
+    if (cached) {
+      setSeller(cached.seller);
+      setStores(cached.stores);
+      setProducts(cached.products);
+      setReviews(cached.reviews);
+      setLoading(false);
+      return;
+    }
+    const fallbackUser = getFastCache<UserProfile>(`seller_public_user:${uid}`);
+    if (fallbackUser) {
+      setSeller(fallbackUser);
+      setStores([]);
+      setProducts([]);
+      setReviews([]);
+      setLoading(false);
+    } else if (sellerRef.current?.uid !== uid) {
+      setSeller(null);
+      setStores([]);
+      setProducts([]);
+      setReviews([]);
+      setLoading(true);
+    }
+  }, [uid]);
 
   useEffect(() => {
     if (!uid) return;
@@ -178,7 +227,16 @@ export function SellerProfile() {
             products: sellerProducts,
             reviews: sellerReviews,
           },
-          { idbOnly: true, isFull: true }
+          {
+            idbOnly: false,
+            isFull: true,
+            localData: {
+              seller: profileData,
+              stores: sellerStores,
+              products: compactListingsForCache(sellerProducts, 8),
+              reviews: sellerReviews.slice(0, 10),
+            },
+          }
         );
       }
     } catch (err) {
@@ -198,8 +256,6 @@ export function SellerProfile() {
     void loadSellerProfile();
   }, [loadSellerProfile]);
 
-  const sellerRef = useRef(seller);
-  sellerRef.current = seller;
   const storesRef = useRef(stores);
   storesRef.current = stores;
   const productsRef = useRef(products);
@@ -262,14 +318,41 @@ export function SellerProfile() {
           reviewsChanged
         ) {
           setFastCache(`seller_profile:${uid}`, next, {
-            idbOnly: true,
+            idbOnly: false,
             isFull: true,
+            localData: {
+              seller: next.seller,
+              stores: next.stores,
+              products: compactListingsForCache(next.products, 8),
+              reviews: next.reviews.slice(0, 10),
+            },
           });
         }
         setLoading(false);
       }
     }, [uid]),
   });
+
+  useEffect(() => {
+    const targetUid = seller?.uid;
+    if (!targetUid) return;
+    let cancelled = false;
+    void (async () => {
+      const [count, following] = await Promise.all([
+        getTargetFollowerCount(targetUid),
+        user?.uid && user.uid !== targetUid
+          ? isFollowingTarget(user.uid, targetUid)
+          : Promise.resolve(false),
+      ]);
+      if (!cancelled) {
+        setFollowerCount(count);
+        setIsFollowing(following);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [seller?.uid, user?.uid]);
 
   if (loading) {
     return (
@@ -305,18 +388,26 @@ export function SellerProfile() {
 
   if (!seller) {
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-5">
         <SeoHead
           title="Seller Not Found"
           ogTitle="Seller Not Found — Epe Market Plug"
           description="This seller profile could not be found on Epe Market Plug."
         />
+        <button
+          type="button"
+          onClick={handleGoBack}
+          className="inline-flex items-center gap-1.5 py-2 pr-3 -ml-1 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>{canGoBack ? 'Go Back' : 'Back to Marketplace'}</span>
+        </button>
         <EmptyState
           icon={UserIcon}
           title="Seller profile not found"
           description="This user profile could not be found on Epe Market Plug."
-          actionLabel="Back to Marketplace"
-          actionTo="/marketplace"
+          actionLabel={canGoBack ? 'Go Back' : 'Back to Marketplace'}
+          onAction={handleGoBack}
         />
       </div>
     );
@@ -336,6 +427,40 @@ export function SellerProfile() {
       )}`
     : '';
   const isOwnProfile = Boolean(user?.uid && user.uid === seller.uid);
+
+  const handleToggleFollow = async () => {
+    if (!user?.uid) {
+      showToast('Please log in to follow sellers.', 'info');
+      navigate('/login', { state: { from: location.pathname } });
+      return;
+    }
+    if (isOwnProfile || followBusy) return;
+    setFollowBusy(true);
+    try {
+      const next = await toggleFollowTarget({
+        followerId: user.uid,
+        targetId: seller.uid,
+        ownerId: seller.uid,
+        targetType: 'user',
+        targetName: displayName,
+        targetImage: getUserAvatarUrl(seller),
+        currentlyFollowing: isFollowing,
+      });
+      setIsFollowing(next);
+      setFollowerCount((c) => Math.max(0, c + (next ? 1 : -1)));
+      showToast(
+        next ? `Following ${displayName}.` : `Unfollowed ${displayName}.`,
+        next ? 'success' : 'info'
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Unable to update follow status.',
+        'error'
+      );
+    } finally {
+      setFollowBusy(false);
+    }
+  };
 
   const handleReportClick = () => {
     if (!user) {
@@ -427,6 +552,9 @@ export function SellerProfile() {
               )}
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                <span className="font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                  {followerCount} {followerCount === 1 ? 'follower' : 'followers'}
+                </span>
                 {seller.campus?.trim() && (
                   <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
                     {isBusiness ? (
@@ -480,6 +608,24 @@ export function SellerProfile() {
           </div>
 
           <div className="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end gap-2.5 w-full md:w-auto shrink-0">
+            {!isOwnProfile && (
+              <Button
+                type="button"
+                variant={isFollowing ? 'secondary' : 'primary'}
+                size="sm"
+                disabled={followBusy}
+                onClick={() => void handleToggleFollow()}
+                className="min-h-[42px] px-4 whitespace-nowrap"
+              >
+                {isFollowing ? (
+                  <UserCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <UserPlus className="w-4 h-4" />
+                )}
+                <span>{isFollowing ? 'Following' : 'Follow Seller'}</span>
+              </Button>
+            )}
+
             {whatsappHref && (
               <a
                 href={whatsappHref}

@@ -8,10 +8,14 @@ import {
 
 export { formatMetaDescription };
 
+const DEFAULT_EPE_KEYWORDS =
+  'Epe Market Plug, Epe Marketplace, LASUED Epe, LASU Epe, YABATECH Epe, Augustine University Ilara-Epe, Epe Main Market, Odomola, Araga, student hostels Epe, Epe delivery riders';
+
 export interface SeoHeadProps {
   title: string;
   ogTitle?: string;
   description?: string;
+  keywords?: string;
   url?: string;
   image?: string;
   type?: string;
@@ -22,6 +26,7 @@ export function SeoHead({
   title,
   ogTitle,
   description,
+  keywords = DEFAULT_EPE_KEYWORDS,
   url,
   image = LOGO_URL,
   type = 'website',
@@ -52,9 +57,13 @@ export function SeoHead({
     <Helmet>
       <title>{resolvedPageTitle}</title>
       <meta name="description" content={resolvedDescription} />
+      <meta name="keywords" content={keywords} />
+      <meta name="geo.region" content="NG-LA" />
+      <meta name="geo.placename" content="Epe, Lagos State, Nigeria" />
       <meta name="robots" content={robotsDirective} />
       <link rel="canonical" href={resolvedCanonical} />
       <meta property="og:type" content={type} />
+      <meta property="og:locale" content="en_NG" />
       <meta property="og:site_name" content={SITE_NAME} />
       <meta property="og:title" content={resolvedOgTitle} />
       <meta property="og:description" content={resolvedDescription} />

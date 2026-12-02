@@ -6,6 +6,7 @@ import {
   BadgeCheck,
   CheckSquare,
   Flag,
+  Flame,
   LayoutDashboard,
   Settings,
   ShieldCheck,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { AdminAlertCounts, hasAnyAdminAlerts } from '../../lib/adminHelpers';
 import { subscribeToAdminAlertCounts } from '../../lib/adminService';
+import { BackButton } from '../ui/BackButton';
 
 interface AdminLayoutProps {
   title: string;
@@ -36,6 +38,7 @@ const ADMIN_NAV_ITEMS = [
     end: false,
   },
   { label: 'Reports', to: '/admin/reports', icon: Flag, end: false },
+  { label: 'Promotions', to: '/admin/promotions', icon: Flame, end: false },
   { label: 'Users', to: '/admin/users', icon: Users, end: false },
   { label: 'Settings', to: '/admin/settings', icon: Settings, end: false },
 ];
@@ -209,6 +212,7 @@ export function AdminLayout({
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
             <div className="space-y-1">
+              <BackButton fallbackPath="/" fallbackLabel="Return to Marketplace" />
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                 {title}
               </h1>

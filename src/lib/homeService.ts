@@ -126,6 +126,73 @@ async function fetchLatestFromCollection<
   }
 }
 
+async function fetchOlderFromCollection<
+  T extends { id?: string; isApproved: boolean; isActive: boolean; createdAt: unknown }
+>(
+  collectionName: string,
+  beforeCreatedAtMs: number,
+  limitCount: number
+): Promise<T[]> {
+  if (!db || beforeCreatedAtMs <= 0) {
+    return [];
+  }
+
+  const colRef = collection(db, collectionName);
+  const indexKey = `${collectionName}:approved_active_createdAt`;
+  const fallbackLimit = Math.max(limitCount * 4, 120);
+
+  const runFallback = async () => {
+    const fallbackQ = query(
+      colRef,
+      where('isApproved', '==', true),
+      limit(fallbackLimit)
+    );
+    const snapshot = await getDocs(fallbackQ);
+    const docs = snapshot.docs
+      .map((docSnap) => ({
+        id: docSnap.id,
+        ...(docSnap.data() as Omit<T, 'id'>),
+      }))
+      .filter((doc) => {
+        const ms = getTimestampMillis(doc.createdAt);
+        return ms > 0 && ms < beforeCreatedAtMs;
+      }) as T[];
+    return filterAndSortListings(docs, limitCount);
+  };
+
+  if (hasKnownMissingIndex(indexKey)) {
+    return runFallback();
+  }
+
+  try {
+    const q = query(
+      colRef,
+      where('isApproved', '==', true),
+      where('isActive', '==', true),
+      where('createdAt', '<', Timestamp.fromMillis(beforeCreatedAtMs)),
+      orderBy('createdAt', 'desc'),
+      limit(limitCount)
+    );
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map((docSnap) => ({
+      id: docSnap.id,
+      ...(docSnap.data() as Omit<T, 'id'>),
+    })) as T[];
+  } catch (err) {
+    const firestoreErr = err as FirestoreError;
+    if (firestoreErr?.code === 'failed-precondition') {
+      markMissingIndex(indexKey);
+      return runFallback();
+    }
+    if (firestoreErr?.code === 'unavailable') {
+      throw new Error(
+        'Could not reach the marketplace database. Check your internet connection and try again.'
+      );
+    }
+    throw err;
+  }
+}
+
 async function fetchLatestProductsByAdType(
   adType: 'item' | 'service',
   limitCount: number
@@ -558,10 +625,149 @@ export async function getHomeMixedFeedDelta(
       ];
 
       primeMixedFeedEntities(incomingMixed, true);
-      const merged = mergeMixedFeedDelta(cachedItems, incomingMixed, 80);
+      const merged = mergeMixedFeedDelta(
+        cachedItems,
+        incomingMixed,
+        Math.max(80, cachedItems.length + incomingMixed.length)
+      );
       return { items: merged, addedCount: incomingMixed.length };
     }
   );
+}
+
+function getOldestCreatedAtMs(items: ReadonlyArray<MixedFeedItem>): number {
+  let oldest = Infinity;
+  for (const item of items) {
+    if (!item?.id || item.id.startsWith('seed-') || item.id.startsWith('seed_') || item.id.startsWith('test_')) {
+      continue;
+    }
+    const ms = getTimestampMillis(item.createdAt);
+    if (ms > 0 && ms < oldest) {
+      oldest = ms;
+    }
+  }
+  return oldest < Infinity ? oldest : 0;
+}
+
+/**
+ * Fetches older unshown listings strictly before the oldest item already loaded
+ * per collection so scrolling can reveal older items without repeating shown ones.
+ */
+export async function getHomeMixedFeedOlder(
+  existingItems: ReadonlyArray<MixedFeedItem>,
+  limitPerCollection = 20
+): Promise<{
+  items: MixedFeedItem[];
+  addedItems: MixedFeedItem[];
+  hasMore: boolean;
+}> {
+  if (!db || existingItems.length === 0) {
+    return {
+      items: [...existingItems],
+      addedItems: [],
+      hasMore: false,
+    };
+  }
+
+  const productItems = existingItems.filter(
+    (i) => (i._type === 'item' || i._type === 'service') && i.product
+  );
+  const serviceItems = existingItems.filter(
+    (i) => i._type === 'service' && i.service && !i.product
+  );
+  const accItems = existingItems.filter(
+    (i) => i._type === 'accommodation' && i.accommodation
+  );
+
+  const oldestProductMs = getOldestCreatedAtMs(productItems);
+  const oldestServiceMs = getOldestCreatedAtMs(serviceItems);
+  const oldestAccMs = getOldestCreatedAtMs(accItems);
+
+  const prodLimit = limitPerCollection * 2;
+
+  const [olderProducts, olderLegacyServices, olderAccommodations] =
+    await Promise.all([
+      oldestProductMs > 0
+        ? fetchOlderFromCollection<Product>(
+            'products',
+            oldestProductMs,
+            prodLimit
+          )
+        : Promise.resolve<Product[]>([]),
+      oldestServiceMs > 0
+        ? fetchOlderFromCollection<Service>(
+            'services',
+            oldestServiceMs,
+            limitPerCollection
+          )
+        : Promise.resolve<Service[]>([]),
+      oldestAccMs > 0
+        ? fetchOlderFromCollection<Accommodation>(
+            'accommodations',
+            oldestAccMs,
+            limitPerCollection
+          )
+        : Promise.resolve<Accommodation[]>([]),
+    ]);
+
+  const marketplaceProducts = olderProducts.filter(
+    (p) => p.categoryId !== 'accommodation'
+  );
+  const seenProductIds = new Set(
+    marketplaceProducts.map((p) => p.id).filter(Boolean) as string[]
+  );
+  const uniqueLegacyServices = olderLegacyServices.filter(
+    (s) => !s.id || !seenProductIds.has(s.id)
+  );
+
+  const sellerIds: string[] = [
+    ...marketplaceProducts.map((p) => p.sellerId),
+    ...uniqueLegacyServices.map((s) => s.providerId),
+    ...olderAccommodations.map((a) => a.ownerId),
+  ];
+
+  const userTrustMap = await fetchPublicUserTrustMap(sellerIds);
+
+  const incomingMixed: MixedFeedItem[] = [
+    ...marketplaceProducts.map((p) =>
+      productToMixedFeedItem(p, userTrustMap[p.sellerId])
+    ),
+    ...uniqueLegacyServices.map((s) =>
+      serviceToMixedFeedItem(s, userTrustMap[s.providerId])
+    ),
+    ...olderAccommodations.map((acc) =>
+      accommodationToMixedFeedItem(acc, userTrustMap[acc.ownerId])
+    ),
+  ];
+
+  const existingKeys = new Set(
+    existingItems.map((item) => `${item._type}:${item.id}`)
+  );
+  const addedItems = incomingMixed.filter(
+    (item) => !existingKeys.has(`${item._type}:${item.id}`)
+  );
+
+  if (addedItems.length > 0) {
+    primeMixedFeedEntities(addedItems, true);
+  }
+
+  const merged = mergeMixedFeedDelta(
+    existingItems,
+    addedItems,
+    Math.max(existingItems.length + addedItems.length, 80)
+  );
+
+  const hasMore =
+    addedItems.length > 0 &&
+    (olderProducts.length >= prodLimit ||
+      olderLegacyServices.length >= limitPerCollection ||
+      olderAccommodations.length >= limitPerCollection);
+
+  return {
+    items: merged,
+    addedItems,
+    hasMore,
+  };
 }
 
 export { FEED_FRESH_MS };

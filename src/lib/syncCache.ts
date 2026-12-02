@@ -322,7 +322,7 @@ export function invalidatePublicFeedCaches(entityKeys?: {
   }
 }
 
-const SESSION_VIEWED_KEY = 'lasuedplug_session_viewed_v1';
+const SESSION_VIEWED_KEY = 'epemarketplug_session_viewed_v1';
 const memoryViewedIds = new Set<string>();
 
 export interface SimpleStorageLike {

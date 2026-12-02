@@ -8,6 +8,7 @@ import {
   CheckSquare,
   Clock,
   Flag,
+  Flame,
   Globe,
   GraduationCap,
   Layers,
@@ -239,6 +240,13 @@ export function AdminIndex() {
                 : 'Moderation queue clear'}
             </span>
           </span>
+          <Link
+            to="/admin/promotions"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100/70 dark:hover:bg-amber-900/50 transition-colors whitespace-nowrap"
+          >
+            <Flame className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Featured Promotions</span>
+          </Link>
           <Button
             variant="outline"
             size="sm"

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { PRIMARY_ADMIN_EMAIL } from './adminHelpers';
 import {
   isMaintenanceBypassPath,
+  normalizePlatformSettings,
   shouldShowMaintenanceScreen,
 } from './platformSettingsHelpers';
 
@@ -99,4 +100,21 @@ test('shouldShowMaintenanceScreen blocks public users when active, allows verifi
     }),
     false
   );
+});
+
+test('normalizePlatformSettings defaults homeInfiniteLoop and maintenanceMode safely to false', () => {
+  const empty = normalizePlatformSettings(null);
+  assert.equal(empty.maintenanceMode, false);
+  assert.equal(empty.homeInfiniteLoop, false);
+
+  const partial = normalizePlatformSettings({ maintenanceMode: true });
+  assert.equal(partial.maintenanceMode, true);
+  assert.equal(partial.homeInfiniteLoop, false);
+
+  const loopOn = normalizePlatformSettings({
+    maintenanceMode: false,
+    homeInfiniteLoop: true,
+  });
+  assert.equal(loopOn.maintenanceMode, false);
+  assert.equal(loopOn.homeInfiniteLoop, true);
 });

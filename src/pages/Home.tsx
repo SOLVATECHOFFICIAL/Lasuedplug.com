@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowRight,
@@ -23,7 +23,16 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { SITE_TAGLINE } from '../lib/constants';
 import { compactMixedFeedForCache } from '../lib/firestoreQueryCache';
-import { getHomeMixedFeed, getHomeMixedFeedDelta, primeMixedFeedEntities } from '../lib/homeService';
+import { getTimestampMillis } from '../lib/homeHelpers';
+import {
+  getHomeMixedFeed,
+  getHomeMixedFeedDelta,
+  getHomeMixedFeedOlder,
+  primeMixedFeedEntities,
+} from '../lib/homeService';
+import { subscribeToPlatformSettings } from '../lib/platformSettingsService';
+import { FeaturedDealItem } from '../lib/promoHelpers';
+import { fetchActiveFeaturedDeals } from '../lib/promoService';
 import {
   MARKETPLACE_PRICE_RANGES,
   MarketplacePriceRange,
@@ -51,6 +60,7 @@ import {
   resolveSyncStrategy,
 } from '../lib/syncCache';
 import { useBackgroundSync } from '../lib/useBackgroundSync';
+import { warmUserProfilePics } from '../lib/userAvatarCache';
 import { getTrendingItems } from '../lib/trendingService';
 import {
   applyTwoHourTrendingShuffle,
@@ -74,6 +84,7 @@ import { CardSkeleton } from '../components/feedback/Loading';
 import { EmptyState } from '../components/feedback/EmptyState';
 import { ErrorState } from '../components/feedback/ErrorState';
 import { HeroShowcaseSlider } from '../components/home/HeroShowcaseSlider';
+import { FeaturedDealsSection } from '../components/home/FeaturedDealsSection';
 import { VerifiedShopsSlider } from '../components/home/VerifiedShopsSlider';
 import { MixedFeedCard } from '../components/marketplace/MixedFeedCard';
 import { RecentlyViewedRow } from '../components/marketplace/RecentlyViewedRow';
@@ -117,18 +128,16 @@ export function Home() {
   const userSchool =
     user && profile?.campus?.trim() ? profile.campus.trim() : '';
   const location = useLocation();
-  const navigationType = useNavigationType();
   const [searchParams, setSearchParams] = useSearchParams();
   const routeKey = buildRouteKey(location.pathname, location.search);
 
-  const restoredView = useMemo(
-    () =>
-      navigationType === 'POP'
-        ? getSavedRouteViewState<HomeViewState>(location.key, routeKey)
-        : undefined,
+  const restoredView = useMemo(() => {
+    const navState = location.state as { freshFeed?: boolean } | null;
+    return !navState?.freshFeed
+      ? getSavedRouteViewState<HomeViewState>(location.key, routeKey)
+      : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [location.key]
-  );
+  }, [location.key, routeKey]);
 
   const initialQuery = searchParams.get('q') || '';
 
@@ -182,6 +191,15 @@ export function Home() {
   const [visibleCount, setVisibleCount] = useState(
     () => restoredView?.visibleCount ?? PAGE_BATCH_SIZE
   );
+  const [homeInfiniteLoop, setHomeInfiniteLoop] = useState<boolean>(
+    () => getFastCache<boolean>('home_infinite_loop') ?? false
+  );
+  const [featuredDeals, setFeaturedDeals] = useState<FeaturedDealItem[]>(
+    () => getFastCache<FeaturedDealItem[]>('featured_deals:active') ?? []
+  );
+  const [hasMoreServerItems, setHasMoreServerItems] = useState(true);
+  const [loadingMoreServer, setLoadingMoreServer] = useState(false);
+  const loadingMoreServerRef = useRef(false);
 
   const filterDepsRef = useRef({
     activeSearch,
@@ -280,6 +298,27 @@ export function Home() {
     };
   }, []);
 
+  useEffect(() => {
+    const unsubscribe = subscribeToPlatformSettings((settings) => {
+      const enabled = Boolean(settings.homeInfiniteLoop);
+      setHomeInfiniteLoop(enabled);
+      setFastCache('home_infinite_loop', enabled);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchActiveFeaturedDeals().then((deals) => {
+      if (!cancelled) {
+        setFeaturedDeals(deals);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const loadFeeds = useCallback(async (isRefresh = false) => {
     const env = getFastCacheEnvelope<MixedFeedItem[]>('home_mixed_feed');
     const cachedMixed = env?.data || [];
@@ -305,7 +344,12 @@ export function Home() {
 
     if (isRefresh) {
       setRefreshing(true);
+      setHasMoreServerItems(true);
+      setVisibleCount(PAGE_BATCH_SIZE);
       hasFetchedTrendingRef.current = false;
+      void fetchActiveFeaturedDeals({ force: true }).then((deals) => {
+        setFeaturedDeals(deals);
+      });
     } else if (!hasCached) {
       setLoading(true);
     }
@@ -329,7 +373,15 @@ export function Home() {
       } else {
         const mixedResult = await getHomeMixedFeed(40);
         nextMixed = mixedResult;
-        setMixedItems(mixedResult);
+        if (
+          haveListsDiverged(
+            mixedItemsRef.current,
+            mixedResult,
+            getMixedFeedItemSignature
+          )
+        ) {
+          setMixedItems(mixedResult);
+        }
         setFastCache('home_mixed_feed', mixedResult, {
           localData: compactMixedFeedForCache(mixedResult, 24),
           isFull: true,
@@ -392,16 +444,40 @@ export function Home() {
         return;
       }
 
+      const removedSet = new Set([
+        ...result.removedProductIds.map((id) => `item:${id}`),
+        ...result.removedProductIds.map((id) => `service:${id}`),
+        ...result.removedStoreIds.map((id) => `store:${id}`),
+        ...result.removedAccommodationIds.map((id) => `accommodation:${id}`),
+      ]);
+      const reconciledKeys = new Set(
+        result.items.map((item) => `${item._type}:${item.id}`)
+      );
+      const oldestReconciledMs = result.items.reduce((min, item) => {
+        const ms = getTimestampMillis(item.createdAt);
+        return ms > 0 && ms < min ? ms : min;
+      }, Infinity);
+      const olderPreserved =
+        oldestReconciledMs < Infinity
+          ? mixedItemsRef.current.filter((item) => {
+              const key = `${item._type}:${item.id}`;
+              if (reconciledKeys.has(key) || removedSet.has(key)) return false;
+              const ms = getTimestampMillis(item.createdAt);
+              return ms > 0 && ms < oldestReconciledMs;
+            })
+          : [];
+      const mergedItems = [...result.items, ...olderPreserved];
+
       if (
         haveListsDiverged(
           mixedItemsRef.current,
-          result.items,
+          mergedItems,
           getMixedFeedItemSignature
         )
       ) {
-        setMixedItems(result.items);
-        setFastCache('home_mixed_feed', result.items, {
-          localData: compactMixedFeedForCache(result.items, 24),
+        setMixedItems(mergedItems);
+        setFastCache('home_mixed_feed', mergedItems, {
+          localData: compactMixedFeedForCache(mergedItems, 24),
           isFull: true,
         });
       }
@@ -600,7 +676,12 @@ export function Home() {
     sellerSchoolsByUid,
   ]);
 
-  const allowEndlessLoop = !activeSearch && processedFeed.length > 0;
+  const canFetchOlderFromServer = hasMoreServerItems && sortMode !== 'trending';
+  const allowEndlessLoop =
+    homeInfiniteLoop &&
+    !activeSearch &&
+    !canFetchOlderFromServer &&
+    processedFeed.length > 0;
 
   const displayedFeed = useMemo(
     () =>
@@ -611,14 +692,60 @@ export function Home() {
     [processedFeed, visibleCount, sellerSchoolsByUid, allowEndlessLoop]
   );
 
+  useEffect(() => {
+    if (displayedFeed.length === 0) return;
+    warmUserProfilePics(
+      displayedFeed.map((item) => item.sellerId),
+      24
+    );
+  }, [displayedFeed]);
+
   const hasMore =
     !loading &&
     processedFeed.length > 0 &&
-    (allowEndlessLoop || visibleCount < processedFeed.length);
+    (allowEndlessLoop ||
+      visibleCount < processedFeed.length ||
+      canFetchOlderFromServer);
 
   const loadCooldownRef = useRef(false);
 
+  const loadOlderFeedItems = useCallback(async () => {
+    if (
+      loadingMoreServerRef.current ||
+      !hasMoreServerItems ||
+      loading ||
+      refreshing
+    ) {
+      return;
+    }
+
+    loadingMoreServerRef.current = true;
+    setLoadingMoreServer(true);
+    try {
+      const result = await getHomeMixedFeedOlder(mixedItemsRef.current, 20);
+      setHasMoreServerItems(result.hasMore);
+      if (result.addedItems.length > 0) {
+        setMixedItems(result.items);
+        setFastCache('home_mixed_feed', result.items, {
+          localData: compactMixedFeedForCache(result.items, 24),
+          isFull: true,
+        });
+      }
+    } catch {
+      setHasMoreServerItems(false);
+    } finally {
+      loadingMoreServerRef.current = false;
+      setLoadingMoreServer(false);
+    }
+  }, [hasMoreServerItems, loading, refreshing]);
+
   const appendNextBatch = useCallback(() => {
+    if (
+      canFetchOlderFromServer &&
+      visibleCount + PAGE_BATCH_SIZE >= processedFeed.length
+    ) {
+      void loadOlderFeedItems();
+    }
     if (loadCooldownRef.current) return;
     loadCooldownRef.current = true;
     setVisibleCount((prev) => {
@@ -628,7 +755,13 @@ export function Home() {
     window.setTimeout(() => {
       loadCooldownRef.current = false;
     }, 90);
-  }, [allowEndlessLoop, processedFeed.length]);
+  }, [
+    allowEndlessLoop,
+    canFetchOlderFromServer,
+    loadOlderFeedItems,
+    processedFeed.length,
+    visibleCount,
+  ]);
 
   useEffect(() => {
     const node = sentinelRef.current;
@@ -669,7 +802,15 @@ export function Home() {
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, [hasMore, loading, appendNextBatch, visibleCount]);
+  }, [
+    hasMore,
+    loading,
+    appendNextBatch,
+    visibleCount,
+    loadingMoreServer,
+    processedFeed.length,
+    allowEndlessLoop,
+  ]);
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -777,6 +918,9 @@ export function Home() {
 
       {/* Recently Viewed Row ("Jump Back In") */}
       <RecentlyViewedRow items={recentlyViewed} />
+
+      {/* Admin-Controlled Featured Campus Deals */}
+      {!activeSearch && <FeaturedDealsSection deals={featuredDeals} />}
 
       {/* Verified Epe Shops & Services Horizontal Sliding Spotlight */}
       {!activeSearch && <VerifiedShopsSlider items={verifiedShopHighlights} />}
@@ -902,9 +1046,9 @@ export function Home() {
           </div>
 
           {/* Content Type + Budget Filter Row */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 min-w-0 max-w-full">
+            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+              <div className="flex items-center gap-1.5 max-w-full min-w-0 overflow-x-auto hide-scrollbar">
                 {TYPE_FILTERS.map((opt) => {
                   const active = typeFilter === opt.id;
                   return (
@@ -928,7 +1072,7 @@ export function Home() {
                 |
               </span>
 
-              <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
+              <div className="flex items-center gap-1.5 max-w-full min-w-0 overflow-x-auto hide-scrollbar">
                 {MARKETPLACE_PRICE_RANGES.map((opt) => {
                   const active = priceRange === opt.value;
                   return (

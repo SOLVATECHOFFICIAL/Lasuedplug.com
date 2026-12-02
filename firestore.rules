@@ -84,12 +84,16 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isVerified', false) == true;
     }
 
-    function canSetInitialApprovalStatus(data) {
+    function canSetApprovalStatus(data) {
       return data.get('isApproved', null) is bool
         && (
           data.isApproved == false
           || (data.isApproved == true && isVerifiedUser())
         );
+    }
+
+    function canSetInitialApprovalStatus(data) {
+      return canSetApprovalStatus(data);
     }
 
     function isValidCounterIncrement(field) {
@@ -131,6 +135,26 @@ service cloud.firestore {
     function hasValidPhysicalLocationRule(data) {
       return data.get('locationType', 'online') != 'physical'
         || hasValidGpsCoordinates(data);
+    }
+
+    function hasNoProtectedPromoFieldsOnCreate(data) {
+      return data.get('isFeatured', false) == false
+        && !('featuredUntil' in data)
+        && !('featuredAt' in data)
+        && data.get('viewCount', 0) == 0
+        && data.get('contactCount', 0) == 0;
+    }
+
+    function doesNotModifyProtectedListingFields() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'isFeatured',
+        'featuredUntil',
+        'featuredAt',
+        'viewCount',
+        'contactCount',
+        'trustScore',
+        'reviewCount'
+      ]);
     }
 
     // =========================================================================
@@ -250,8 +274,7 @@ service cloud.firestore {
         && isNotSuspended()
         && request.resource.data.sellerId == request.auth.uid
         && canSetInitialApprovalStatus(request.resource.data)
-        && request.resource.data.get('viewCount', 0) == 0
-        && request.resource.data.get('contactCount', 0) == 0
+        && hasNoProtectedPromoFieldsOnCreate(request.resource.data)
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 5
         && request.resource.data.title.size() <= 200
@@ -267,9 +290,10 @@ service cloud.firestore {
           isNotSuspended()
           && isOwner(resource.data.sellerId)
           && request.resource.data.sellerId == resource.data.sellerId
+          && doesNotModifyProtectedListingFields()
           && (
             (
-              request.resource.data.isApproved == false
+              canSetApprovalStatus(request.resource.data)
               && request.resource.data.title is string
               && request.resource.data.title.size() >= 5
               && request.resource.data.title.size() <= 200
@@ -280,8 +304,11 @@ service cloud.firestore {
               && hasValidPhysicalLocationRule(request.resource.data)
             )
             || (
-              request.resource.data.isApproved == resource.data.isApproved
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity', 'status', 'isActive', 'updatedAt'])
+              (
+                request.resource.data.isApproved == resource.data.isApproved
+                || canSetApprovalStatus(request.resource.data)
+              )
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity', 'status', 'isActive', 'updatedAt', 'isApproved'])
             )
           )
         )
@@ -309,8 +336,7 @@ service cloud.firestore {
         && isNotSuspended()
         && request.resource.data.providerId == request.auth.uid
         && canSetInitialApprovalStatus(request.resource.data)
-        && request.resource.data.get('viewCount', 0) == 0
-        && request.resource.data.get('contactCount', 0) == 0
+        && hasNoProtectedPromoFieldsOnCreate(request.resource.data)
         && hasValidImagesArray(request.resource.data)
         && hasValidPhysicalLocationRule(request.resource.data)
       );
@@ -320,11 +346,15 @@ service cloud.firestore {
           isNotSuspended()
           && isOwner(resource.data.providerId)
           && request.resource.data.providerId == resource.data.providerId
+          && doesNotModifyProtectedListingFields()
           && (
-            request.resource.data.isApproved == false
+            canSetApprovalStatus(request.resource.data)
             || (
-              request.resource.data.isApproved == resource.data.isApproved
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'isActive', 'updatedAt'])
+              (
+                request.resource.data.isApproved == resource.data.isApproved
+                || canSetApprovalStatus(request.resource.data)
+              )
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'isActive', 'updatedAt', 'isApproved'])
             )
           )
         )
@@ -352,6 +382,7 @@ service cloud.firestore {
         && isNotSuspended()
         && request.resource.data.ownerId == request.auth.uid
         && canSetInitialApprovalStatus(request.resource.data)
+        && hasNoProtectedPromoFieldsOnCreate(request.resource.data)
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 5
         && request.resource.data.title.size() <= 200
@@ -367,9 +398,10 @@ service cloud.firestore {
           isNotSuspended()
           && isOwner(resource.data.ownerId)
           && request.resource.data.ownerId == resource.data.ownerId
+          && doesNotModifyProtectedListingFields()
           && (
             (
-              request.resource.data.isApproved == false
+              canSetApprovalStatus(request.resource.data)
               && request.resource.data.title is string
               && request.resource.data.title.size() >= 5
               && request.resource.data.title.size() <= 200
@@ -380,8 +412,11 @@ service cloud.firestore {
               && hasValidGpsCoordinates(request.resource.data)
             )
             || (
-              request.resource.data.isApproved == resource.data.isApproved
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive', 'status', 'updatedAt'])
+              (
+                request.resource.data.isApproved == resource.data.isApproved
+                || canSetApprovalStatus(request.resource.data)
+              )
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive', 'status', 'updatedAt', 'isApproved'])
             )
           )
         )
@@ -409,6 +444,7 @@ service cloud.firestore {
         && isNotSuspended()
         && request.resource.data.userId == request.auth.uid
         && canSetInitialApprovalStatus(request.resource.data)
+        && hasNoProtectedPromoFieldsOnCreate(request.resource.data)
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 5
         && request.resource.data.title.size() <= 200
@@ -424,9 +460,10 @@ service cloud.firestore {
           isNotSuspended()
           && isOwner(resource.data.userId)
           && request.resource.data.userId == resource.data.userId
+          && doesNotModifyProtectedListingFields()
           && (
             (
-              request.resource.data.isApproved == false
+              canSetApprovalStatus(request.resource.data)
               && request.resource.data.title is string
               && request.resource.data.title.size() >= 5
               && request.resource.data.title.size() <= 200
@@ -437,8 +474,11 @@ service cloud.firestore {
               && hasValidGpsCoordinates(request.resource.data)
             )
             || (
-              request.resource.data.isApproved == resource.data.isApproved
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive', 'status', 'updatedAt'])
+              (
+                request.resource.data.isApproved == resource.data.isApproved
+                || canSetApprovalStatus(request.resource.data)
+              )
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive', 'status', 'updatedAt', 'isApproved'])
             )
           )
         )
@@ -466,6 +506,7 @@ service cloud.firestore {
         && isNotSuspended()
         && request.resource.data.ownerId == request.auth.uid
         && canSetInitialApprovalStatus(request.resource.data)
+        && hasNoProtectedPromoFieldsOnCreate(request.resource.data)
         && request.resource.data.get('trustScore', 0) == 0
         && request.resource.data.get('reviewCount', 0) == 0
         && request.resource.data.name is string
@@ -483,9 +524,10 @@ service cloud.firestore {
           isNotSuspended()
           && isOwner(resource.data.ownerId)
           && request.resource.data.ownerId == resource.data.ownerId
+          && doesNotModifyProtectedListingFields()
           && (
             (
-              request.resource.data.isApproved == false
+              canSetApprovalStatus(request.resource.data)
               && request.resource.data.name is string
               && request.resource.data.name.size() >= 5
               && request.resource.data.name.size() <= 200
@@ -496,8 +538,11 @@ service cloud.firestore {
               && hasValidGpsCoordinates(request.resource.data)
             )
             || (
-              request.resource.data.isApproved == resource.data.isApproved
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive', 'status', 'updatedAt'])
+              (
+                request.resource.data.isApproved == resource.data.isApproved
+                || canSetApprovalStatus(request.resource.data)
+              )
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive', 'status', 'updatedAt', 'isApproved'])
             )
           )
         )
@@ -518,9 +563,16 @@ service cloud.firestore {
     // =========================================================================
     match /favorites/{favId} {
       allow get: if isAdmin()
-        || (isNotSuspended() && (resource == null || resource.data.userId == request.auth.uid));
+        || (isNotSuspended() && (
+          resource == null
+          || resource.data.userId == request.auth.uid
+          || resource.data.get('sellerId', '') == request.auth.uid
+        ));
       allow list: if isAdmin()
-        || (isNotSuspended() && resource.data.userId == request.auth.uid);
+        || (isNotSuspended() && (
+          resource.data.userId == request.auth.uid
+          || resource.data.get('sellerId', '') == request.auth.uid
+        ));
 
       allow create: if isAdmin() || (
         isValidId(favId)
@@ -725,6 +777,106 @@ service cloud.firestore {
       );
 
       allow update, delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // FOLLOWS (Seller & Store Followers)
+    // =========================================================================
+    match /follows/{followId} {
+      allow get, list: if true;
+
+      allow create: if isAdmin() || (
+        isValidId(followId)
+        && isNotSuspended()
+        && request.resource.data.followerId == request.auth.uid
+        && request.resource.data.targetType in ['user', 'store']
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() > 0
+        && request.resource.data.targetId.size() <= 128
+        && request.resource.data.ownerId is string
+        && request.resource.data.ownerId != request.auth.uid
+      );
+
+      allow delete: if isAdmin()
+        || (isNotSuspended() && resource.data.followerId == request.auth.uid);
+    }
+
+    // =========================================================================
+    // DELIVERY RIDERS (Campus Dispatch Directory)
+    // =========================================================================
+    match /delivery_riders/{riderId} {
+      allow get: if resource == null
+        || resource.data.isApproved == true
+        || (isNotSuspended() && isOwner(resource.data.userId))
+        || isAdmin();
+
+      allow list: if resource.data.isApproved == true
+        || (isNotSuspended() && isOwner(resource.data.userId))
+        || isAdmin();
+
+      allow create: if isAdmin() || (
+        isValidId(riderId)
+        && isNotSuspended()
+        && request.resource.data.userId == request.auth.uid
+        && canSetInitialApprovalStatus(request.resource.data)
+        && hasNoProtectedPromoFieldsOnCreate(request.resource.data)
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.fullName.size() <= 120
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() >= 7
+      );
+
+      allow update: if isAdmin()
+        || (
+          isNotSuspended()
+          && isOwner(resource.data.userId)
+          && request.resource.data.userId == resource.data.userId
+          && doesNotModifyProtectedListingFields()
+          && (
+            (
+              canSetApprovalStatus(request.resource.data)
+              && request.resource.data.fullName is string
+              && request.resource.data.fullName.size() >= 2
+              && request.resource.data.phone is string
+              && request.resource.data.phone.size() >= 7
+            )
+            || (
+              request.resource.data.isApproved == resource.data.isApproved
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isAvailable', 'isActive', 'updatedAt'])
+            )
+          )
+        );
+
+      allow delete: if (isNotSuspended() && isOwner(resource.data.userId)) || isAdmin();
+    }
+
+    // =========================================================================
+    // PROMO REQUESTS (Verified Seller Featured Enquiries -> Admin Approval)
+    // =========================================================================
+    match /promo_requests/{requestId} {
+      allow get: if isAdmin()
+        || (isNotSuspended() && (resource == null || resource.data.sellerId == request.auth.uid));
+
+      allow list: if isAdmin()
+        || (isNotSuspended() && resource.data.sellerId == request.auth.uid);
+
+      allow create: if isAdmin() || (
+        isValidId(requestId)
+        && isVerifiedUser()
+        && request.resource.data.sellerId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.packageDays in [3, 7, 14]
+        && request.resource.data.targetType in ['item', 'service', 'store', 'accommodation']
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() > 0
+        && request.resource.data.targetId.size() <= 128
+      );
+
+      allow update: if isAdmin();
+
+      allow delete: if isAdmin()
+        || (isNotSuspended() && resource.data.sellerId == request.auth.uid && resource.data.status == 'pending');
     }
   }
 }

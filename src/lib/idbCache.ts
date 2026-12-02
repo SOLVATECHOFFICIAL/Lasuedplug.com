@@ -1,4 +1,4 @@
-const DB_NAME = 'lasuedplug_persistent_v1';
+const DB_NAME = 'epemarketplug_persistent_v1';
 const DB_VERSION = 1;
 const STORE_NAME = 'kv';
 

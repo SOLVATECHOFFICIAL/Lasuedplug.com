@@ -1,62 +1,105 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<!--
+  Epe Market Plug (Epe Marketplace) — Official XML Sitemap
+  Domain: https://epemarketplace.com/
+  Coverage: Lagos State University of Education (LASUED Epe), Lagos State University (LASU Epe Campus),
+  YABATECH Epe Campus, Augustine University Ilara-Epe, Government Technical College Odomola,
+  Araga, Epe Main Market, Poka, Aiyetoro, Marina, Ita-Opo, Papa, and surrounding Epe communities in Lagos, Nigeria.
+  Categories: Campus Buy & Sell Marketplace, Student Services & Shops, Verified Hostels & Self-Contain Accommodation,
+  Roommate Matching, and Epe Campus Dispatch & Delivery Riders.
+-->
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
   <url>
     <loc>https://epemarketplace.com/</loc>
-    <lastmod>2026-11-24</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://epemarketplace.com/lasued.png</image:loc>
+      <image:title>Epe Market Plug — Official Epe Campus and Community Marketplace</image:title>
+      <image:caption>Buy, sell, book campus services, find Epe hostels, match with roommates, and schedule Epe delivery across LASUED, LASU Epe, YABATECH Epe, Augustine University, and Epe Town.</image:caption>
+    </image:image>
   </url>
   <url>
-    <loc>https://ekpemarketplace.com/marketplace</loc>
-    <lastmod>2026-11-24</lastmod>
+    <loc>https://epemarketplace.com/marketplace</loc>
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
+    <image:image>
+      <image:loc>https://epemarketplace.com/lasued.png</image:loc>
+      <image:title>Epe Marketplace — Buy and Sell Electronics, Fashion, Books and Food in Epe</image:title>
+      <image:caption>Browse verified student and local merchant listings across LASUED, LASU Epe, YABATECH Epe, Augustine University, Odomola, Araga, and Epe Main Market.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://epemarketplace.com/services</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://epemarketplace.com/lasued.png</image:loc>
+      <image:title>Epe Services and Verified Campus Stores Directory</image:title>
+      <image:caption>Discover hair braiding, laptop and phone repairs, printing, tailoring, food vendors, and verified campus stores across Epe, Lagos State.</image:caption>
+    </image:image>
   </url>
   <url>
-    <loc>https://ekpemarketplace.com/services</loc>
-    <lastmod>2026-11-24</lastmod>
+    <loc>https://epemarketplace.com/accommodation</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://epemarketplace.com/lasued.png</image:loc>
+      <image:title>Epe Student Accommodation — Hostels, Self-Contain and Mini Flats in Epe</image:title>
+      <image:caption>GPS-pinned student hostels and apartments near LASUED Epe, LASU Epe, YABATECH Epe, Augustine University Ilara-Epe, Poka, Aiyetoro, and Ita-Opo.</image:caption>
+    </image:image>
   </url>
   <url>
-    <loc>https://ekpemarketplace.com/accommodation</loc>
-    <lastmod>2026-11-24</lastmod>
+    <loc>https://epemarketplace.com/roommates</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
-    <priority>0.9</priority>
+    <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://ekpemarketplace.com/roommates</loc>
-    <lastmod>2026-11-24</lastmod>
+    <loc>https://epemarketplace.com/delivery</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
-    <priority>0.8</priority>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://epemarketplace.com/lasued.png</image:loc>
+      <image:title>Epe Campus Dispatch and Delivery Riders</image:title>
+      <image:caption>Book verified dispatch riders and student runners across Epe Main Market, LASUED Gate, LASU Epe, YABATECH Epe, Araga, Odomola, Poka, Marina, and Ilara-Epe.</image:caption>
+    </image:image>
   </url>
   <url>
-    <loc>https://ekpemarketplace.com/about</loc>
-    <lastmod>2026-11-24</lastmod>
+    <loc>https://epemarketplace.com/about</loc>
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://epemarketplace.com/suggestions</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ekpemarketplace.com/suggestions</loc>
-    <lastmod>2026-11-24</lastmod>
+    <loc>https://epemarketplace.com/safety</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
+    <priority>0.65</priority>
   </url>
   <url>
-    <loc>https://ekpemarketplace.com/safety</loc>
-    <lastmod>2026-11-24</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://ekpemarketplace.com/terms</loc>
-    <lastmod>2026-11-24</lastmod>
+    <loc>https://epemarketplace.com/terms</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://ekpemarketplace.com/privacy</loc>
-    <lastmod>2026-11-24</lastmod>
+    <loc>https://epemarketplace.com/privacy</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>

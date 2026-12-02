@@ -9,8 +9,10 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { SUPPORT_LINK } from '../../lib/constants';
+import { useSafeGoBack } from '../../lib/useSafeGoBack';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { BackButton } from '../../components/ui/BackButton';
 import { SeoHead } from '../../components/seo/SeoHead';
 
 const SAFETY_RULES = [
@@ -45,6 +47,8 @@ const SAFETY_RULES = [
 ];
 
 export function SafetyPage() {
+  const { canGoBack, handleGoBack } = useSafeGoBack('/marketplace');
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
       <SeoHead
@@ -52,6 +56,9 @@ export function SafetyPage() {
         description="Follow Epe Market Plug (Epe Marketplace) safety rules for buyers, sellers, and hostel seekers."
       />
       <header className="space-y-3">
+        <div>
+          <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
+        </div>
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
           <ShieldCheck className="w-4 h-4" />
           Epe Community Safety
@@ -116,11 +123,9 @@ export function SafetyPage() {
               Read Terms of Service
             </Button>
           </Link>
-          <Link to="/marketplace">
-            <Button variant="primary" size="sm">
-              Back to Marketplace
-            </Button>
-          </Link>
+          <Button variant="primary" size="sm" onClick={handleGoBack}>
+            {canGoBack ? 'Go Back' : 'Back to Marketplace'}
+          </Button>
         </div>
       </Card>
     </div>

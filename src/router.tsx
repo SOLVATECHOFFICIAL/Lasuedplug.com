@@ -20,12 +20,17 @@ import { ServicesIndex } from './pages/services/Index';
 import { AccommodationIndex } from './pages/accommodation/Index';
 import { AccommodationDetail } from './pages/accommodation/Detail';
 import { AccommodationCreate } from './pages/accommodation/Create';
+import { AccommodationEdit } from './pages/accommodation/Edit';
 import { Roommates } from './pages/accommodation/Roommates';
+import { RoommateEdit } from './pages/accommodation/RoommateEdit';
+
+import { DeliveryIndex } from './pages/delivery/Index';
 
 import { SellerDashboard } from './pages/dashboard/Seller';
 import { BuyerDashboard } from './pages/dashboard/Buyer';
 import { ProfilePage } from './pages/dashboard/Profile';
 import { CreateStore } from './pages/store/CreateStore';
+import { EditStore } from './pages/store/EditStore';
 import { StoreProfile } from './pages/store/StoreProfile';
 import { SellerProfile } from './pages/seller/Profile';
 
@@ -36,6 +41,7 @@ import { AdminListings } from './pages/admin/Listings';
 import { AdminUsers } from './pages/admin/Users';
 import { AdminReports } from './pages/admin/Reports';
 import { AdminVerifications } from './pages/admin/Verifications';
+import { AdminPromotions } from './pages/admin/Promotions';
 import { AdminSettings } from './pages/admin/Settings';
 
 import { AboutPage } from './pages/static/About';
@@ -92,9 +98,36 @@ export function AppRouter() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/accommodation/edit/:id"
+        element={
+          <ProtectedRoute requireCompleteProfile>
+            <AccommodationEdit />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/accommodation/roommates/edit/:id"
+        element={
+          <ProtectedRoute requireCompleteProfile>
+            <RoommateEdit />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/roommates/edit/:id"
+        element={
+          <ProtectedRoute requireCompleteProfile>
+            <RoommateEdit />
+          </ProtectedRoute>
+        }
+      />
       <Route path="/accommodation/roommates" element={<Roommates />} />
       <Route path="/accommodation/:id" element={<AccommodationDetail />} />
       <Route path="/roommates" element={<Roommates />} />
+
+      {/* Campus Delivery */}
+      <Route path="/delivery" element={<DeliveryIndex />} />
 
       {/* Dashboard & Profile (Protected) */}
       <Route
@@ -140,6 +173,22 @@ export function AppRouter() {
         element={
           <ProtectedRoute requireCompleteProfile>
             <CreateStore />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/store/edit/:id"
+        element={
+          <ProtectedRoute requireCompleteProfile>
+            <EditStore />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/stores/edit/:id"
+        element={
+          <ProtectedRoute requireCompleteProfile>
+            <EditStore />
           </ProtectedRoute>
         }
       />
@@ -198,6 +247,14 @@ export function AppRouter() {
         element={
           <AdminRoute>
             <AdminVerifications />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/promotions"
+        element={
+          <AdminRoute>
+            <AdminPromotions />
           </AdminRoute>
         }
       />

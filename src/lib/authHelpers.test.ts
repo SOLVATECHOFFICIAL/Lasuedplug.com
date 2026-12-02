@@ -67,7 +67,7 @@ test('buildNewUserProfile sets safe unprivileged defaults', () => {
 
   const studentWithSchool = buildNewUserProfile({
     uid: 'stu-123',
-    email: 'ada@ekpemarketplace.com',
+    email: 'ada@epemarketplace.com',
     fullName: 'Ada Okafor',
     accountType: 'student',
     campus: 'Government Technical College, Odomola',
@@ -154,7 +154,7 @@ test('validateSignupForm enforces required fields, email, password length, and m
 
   const validErrors = validateSignupForm({
     fullName: 'Solomon Awoyinfa',
-    email: 'solomon@ekpemarketplace.com',
+    email: 'solomon@epemarketplace.com',
     password: 'password123',
     confirmPassword: 'password123',
   });

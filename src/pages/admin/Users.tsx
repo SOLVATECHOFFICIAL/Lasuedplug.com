@@ -716,7 +716,7 @@ export function AdminUsers() {
             }}
           >
             <div
-              className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+              className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-100 dark:border-slate-800">
@@ -914,7 +914,7 @@ export function AdminUsers() {
                             fullName: e.target.value,
                           }))
                         }
-                        className="block w-full px-3 py-2 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="block w-full min-w-0 px-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
                     </div>
 
@@ -936,7 +936,7 @@ export function AdminUsers() {
                           }))
                         }
                         placeholder="e.g. 08012345678"
-                        className="block w-full px-3 py-2 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="block w-full min-w-0 px-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
                     </div>
 
@@ -959,7 +959,7 @@ export function AdminUsers() {
                                 : 'student',
                           }))
                         }
-                        className="block w-full px-3 py-2 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="block w-full min-w-0 px-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       >
                         <option value="student">Student</option>
                         <option value="business">Marketer</option>
@@ -986,7 +986,7 @@ export function AdminUsers() {
                                 : 'active',
                           }))
                         }
-                        className="block w-full px-3 py-2 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
+                        className="block w-full min-w-0 px-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
                       >
                         <option value="active">Active</option>
                         <option value="suspended">Suspended</option>
@@ -1027,7 +1027,7 @@ export function AdminUsers() {
                                 : cascaded.level || prev.level,
                           }));
                         }}
-                        className="block w-full px-3 py-2 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="block w-full min-w-0 px-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       >
                         <option value="">Not Set</option>
                         <optgroup label="Universities & Colleges">
@@ -1067,7 +1067,7 @@ export function AdminUsers() {
                             }))
                           }
                           placeholder="Enter custom school or institution"
-                          className="mt-1.5 block w-full px-3 py-2 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="mt-1.5 block w-full min-w-0 px-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
                       )}
                     </div>
@@ -1088,7 +1088,7 @@ export function AdminUsers() {
                             level: e.target.value,
                           }))
                         }
-                        className="block w-full px-3 py-2 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="block w-full min-w-0 px-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       >
                         <option value="">Not Set</option>
                         {availableLevels.map((lvl) => (
@@ -1117,7 +1117,7 @@ export function AdminUsers() {
                           }))
                         }
                         placeholder="e.g. Computer Science"
-                        className="block w-full px-3 py-2 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="block w-full min-w-0 px-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
                     </div>
 
@@ -1140,7 +1140,7 @@ export function AdminUsers() {
                             }))
                           }
                           placeholder="e.g. Solva Tech Gadgets"
-                          className="block w-full px-3 py-2 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="block w-full min-w-0 px-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
                       </div>
                     )}

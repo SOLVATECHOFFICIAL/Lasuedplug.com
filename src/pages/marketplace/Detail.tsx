@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -102,9 +102,23 @@ export function MarketplaceDetail() {
 
   const trackedViewForIdRef = useRef<string | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setSelectedImageIndex(0);
     setError(null);
+    if (!id) {
+      setProduct(null);
+      setLoading(false);
+      return;
+    }
+    const cached = getFastCache<Product>(`product:${id}`);
+    if (cached) {
+      setProduct(cached);
+      setLoading(false);
+      warmImages(cached.images, 4);
+    } else if (productRef.current?.id !== id) {
+      setProduct(null);
+      setLoading(true);
+    }
   }, [id]);
 
   useEffect(() => {
@@ -417,7 +431,8 @@ export function MarketplaceDetail() {
         user.uid,
         product.id,
         adType,
-        prevFavorited
+        prevFavorited,
+        product.sellerId
       );
       if (nextState && !isListingSaved(product.id, savedPayload._type)) {
         toggleSavedListing(savedPayload);
@@ -777,6 +792,18 @@ export function MarketplaceDetail() {
                     </Badge>
                   </div>
                 )}
+
+                {!isServiceListing && (
+                  <p className="pt-0.5">
+                    <Link
+                      to={`/delivery?item=${encodeURIComponent(product.title)}`}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-600 dark:text-blue-400 hover:underline"
+                    >
+                      <Truck className="w-3.5 h-3.5 shrink-0" />
+                      <span>Need campus delivery? Schedule Epe pickup →</span>
+                    </Link>
+                  </p>
+                )}
               </div>
             </div>
 
@@ -891,7 +918,7 @@ export function MarketplaceDetail() {
       </div>
 
       {/* Fixed Mobile WhatsApp & Share CTA Bar (sits cleanly above MobileNav) */}
-      <div className="md:hidden fixed bottom-[calc(55px+env(safe-area-inset-bottom))] left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-t border-slate-200 dark:border-slate-800 px-3.5 py-2.5 shadow-sm flex items-center gap-2.5">
+      <div className="md:hidden fixed bottom-[calc(55px+env(safe-area-inset-bottom))] left-0 right-0 max-w-full overflow-hidden z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-t border-slate-200 dark:border-slate-800 px-3.5 py-2.5 shadow-sm flex items-center gap-2.5">
         <a
           href={whatsappHref}
           target="_blank"
@@ -923,7 +950,7 @@ export function MarketplaceDetail() {
           onClick={() => !reportSubmitting && setReportModalOpen(false)}
         >
           <div
-            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 space-y-4"
+            className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl p-5 sm:p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3">
@@ -958,7 +985,7 @@ export function MarketplaceDetail() {
               value={reportReason}
               onChange={(e) => setReportReason(e.target.value)}
               placeholder="e.g. Suspected scam, misleading price, prohibited item..."
-              className="block w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="block w-full min-w-0 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             />
 
             <div className="flex items-center justify-end gap-2.5 pt-1">

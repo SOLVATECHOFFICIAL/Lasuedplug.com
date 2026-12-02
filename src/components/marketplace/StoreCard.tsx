@@ -37,8 +37,8 @@ export const StoreCard = memo(function StoreCard({
 
   const storePrimaryImage = store.images?.[0] || store.logoUrl;
 
-  const handleWarmEntity = () => {
-    primeStoreIntoCache(store, { idbOnly: true });
+  const handleWarmEntity = (persistLocal = false) => {
+    primeStoreIntoCache(store, { idbOnly: !persistLocal });
     warmImages(
       store.images && store.images.length > 0 ? store.images : [store.logoUrl],
       4
@@ -46,7 +46,7 @@ export const StoreCard = memo(function StoreCard({
   };
 
   const handleTrackClick = () => {
-    handleWarmEntity();
+    handleWarmEntity(true);
     if (!store.id) return;
     saveRecentlyViewed({
       id: store.id,
@@ -76,9 +76,9 @@ export const StoreCard = memo(function StoreCard({
       <Link
         to={storeHref}
         onClick={handleTrackClick}
-        onMouseEnter={handleWarmEntity}
-        onTouchStart={handleWarmEntity}
-        onFocus={handleWarmEntity}
+        onMouseEnter={() => handleWarmEntity(false)}
+        onTouchStart={() => handleWarmEntity(false)}
+        onFocus={() => handleWarmEntity(false)}
         className="block h-full focus:outline-none"
       >
         <Card

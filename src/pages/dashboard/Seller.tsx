@@ -1,20 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { BackButton } from '../../components/ui/BackButton';
 import {
+  BarChart3,
   Building2,
   CheckCircle2,
   Clock,
   ExternalLink,
   Eye,
   EyeOff,
+  Flame,
   Loader2,
+  MessageCircle,
   Package,
   PackageCheck,
   Pencil,
   Plus,
+  RotateCcw,
   ShoppingBag,
+  Sparkles,
   Store as StoreIcon,
   Trash2,
+  TrendingUp,
   Users,
   Wrench,
   X,
@@ -26,6 +33,7 @@ import {
   canMarkOneAsSold,
   computeNextSoldOneUpdate,
   computeNextToggleActiveUpdate,
+  computeSellerAnalyticsSummary,
   filterUnifiedSellerListingsByTab,
   getSellerModuleBadgeLabel,
   getUnifiedStatusBadge,
@@ -36,6 +44,7 @@ import {
   SellerTab,
   UnifiedSellerListing,
 } from '../../lib/sellerHelpers';
+import { shouldAutoApproveListing } from '../../lib/authHelpers';
 import { saveDashboardMode } from '../../lib/dashboardMode';
 import { getUserAvatarUrl } from '../../lib/authHelpers';
 import {
@@ -44,12 +53,42 @@ import {
   setFastCache,
 } from '../../lib/fastCache';
 import {
+  toggleAccommodationStatus,
+  toggleRoommateStatus,
+} from '../../lib/accommodationService';
+import { toggleStoreStatus } from '../../lib/storeService';
+import { formatEnquiryDate } from '../../lib/buyerHelpers';
+import {
+  DEFAULT_PLATFORM_SETTINGS,
+  PlatformSettings,
+} from '../../lib/platformSettingsHelpers';
+import { subscribeToPlatformSettings } from '../../lib/platformSettingsService';
+import {
+  buildPromoEnquiryWhatsAppUrl,
+  getPromoPackages,
+  getRemainingFeaturedDays,
+  isFeaturedCurrentlyActive,
+} from '../../lib/promoHelpers';
+import {
+  cancelPendingPromoRequest,
+  getSellerPromoRequests,
+  submitPromoRequest,
+} from '../../lib/promoService';
+import {
   deleteUnifiedSellerListing,
   getAllSellerDashboardItems,
+  getSellerEnquiries,
   markSellerListingSoldOne,
+  relistUnifiedSellerListing,
   toggleSellerListingActive,
 } from '../../lib/sellerService';
-import { Product } from '../../types';
+import {
+  Enquiry,
+  Product,
+  PromoPackageDays,
+  PromoRequest,
+  PromoTargetType,
+} from '../../types';
 import { DashboardModeSwitcher } from '../../components/dashboard/DashboardModeSwitcher';
 import { DashboardOnboardingBanners } from '../../components/dashboard/DashboardOnboardingBanners';
 import { ProductImage } from '../../components/marketplace/ProductImage';
@@ -63,7 +102,8 @@ const TAB_CONFIG: Array<{ id: SellerTab; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'active', label: 'Active' },
   { id: 'pending', label: 'Pending' },
-  { id: 'sold', label: 'Sold Out' },
+  { id: 'sold', label: 'Sold / Rented' },
+  { id: 'hidden', label: 'Hidden' },
 ];
 
 function StatusBadgePill({ listing }: { listing: UnifiedSellerListing }) {
@@ -91,7 +131,7 @@ function StatusBadgePill({ listing }: { listing: UnifiedSellerListing }) {
     return (
       <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 whitespace-nowrap shrink-0">
         <PackageCheck className="w-3.5 h-3.5" aria-hidden="true" />
-        <span>Sold Out</span>
+        <span>{statusInfo.label}</span>
       </span>
     );
   }
@@ -157,6 +197,11 @@ export function SellerDashboard() {
   const [listings, setListings] = useState<UnifiedSellerListing[]>(
     () => initialCached ?? []
   );
+  const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
+  const [promoRequests, setPromoRequests] = useState<PromoRequest[]>([]);
+  const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(
+    () => ({ ...DEFAULT_PLATFORM_SETTINGS })
+  );
   const [loading, setLoading] = useState<boolean>(
     () => Boolean(user?.uid) && !initialCached
   );
@@ -169,9 +214,19 @@ export function SellerDashboard() {
   );
   const [deleting, setDeleting] = useState<boolean>(false);
 
+  // Featured Promo Enquiry Modal
+  const [promoTarget, setPromoTarget] = useState<UnifiedSellerListing | null>(
+    null
+  );
+  const [promoPackageDays, setPromoPackageDays] = useState<PromoPackageDays>(7);
+  const [promoNote, setPromoNote] = useState('');
+  const [submittingPromo, setSubmittingPromo] = useState(false);
+  const [submittedPromoWhatsAppUrl, setSubmittedPromoWhatsAppUrl] = useState<
+    string | null
+  >(null);
+
   const redirectedRef = useRef(false);
 
-  // Defense-in-depth guard ensuring profile completeness
   useEffect(() => {
     if (!authLoading && (!user || !isProfileComplete) && !redirectedRef.current) {
       redirectedRef.current = true;
@@ -180,9 +235,18 @@ export function SellerDashboard() {
     }
   }, [authLoading, user, isProfileComplete, navigate, showToast]);
 
+  useEffect(() => {
+    const unsub = subscribeToPlatformSettings((settings) => {
+      setPlatformSettings(settings);
+    });
+    return () => unsub();
+  }, []);
+
   const loadListings = useCallback(async () => {
     if (!user?.uid) {
       setListings([]);
+      setEnquiries([]);
+      setPromoRequests([]);
       setLoading(false);
       return;
     }
@@ -196,8 +260,14 @@ export function SellerDashboard() {
     }
     setError(null);
     try {
-      const data = await getAllSellerDashboardItems(user.uid);
+      const [data, sellerEnquiries, sellerPromos] = await Promise.all([
+        getAllSellerDashboardItems(user.uid),
+        getSellerEnquiries(user.uid, 30).catch(() => []),
+        getSellerPromoRequests(user.uid).catch(() => []),
+      ]);
       setListings(data);
+      setEnquiries(sellerEnquiries);
+      setPromoRequests(sellerPromos);
       setFastCache(`seller_dash:${user.uid}`, data);
     } catch (err) {
       if (!cached) {
@@ -236,17 +306,26 @@ export function SellerDashboard() {
   }, [authLoading, user?.uid, isProfileComplete, loadListings]);
 
   useEffect(() => {
-    if (!deleteTarget) return;
+    if (!deleteTarget && !promoTarget) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !deleting) {
+      if (event.key === 'Escape' && !deleting && !submittingPromo) {
         setDeleteTarget(null);
+        setPromoTarget(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [deleteTarget, deleting]);
+  }, [deleteTarget, deleting, promoTarget, submittingPromo]);
 
   const stats = useMemo(() => calculateUnifiedSellerStats(listings), [listings]);
+  const analytics = useMemo(
+    () => computeSellerAnalyticsSummary(listings, enquiries),
+    [listings, enquiries]
+  );
+  const promoPackages = useMemo(
+    () => getPromoPackages(platformSettings),
+    [platformSettings]
+  );
 
   const tabCounts = useMemo<Record<SellerTab, number>>(
     () => ({
@@ -254,6 +333,7 @@ export function SellerDashboard() {
       active: filterUnifiedSellerListingsByTab(listings, 'active').length,
       pending: filterUnifiedSellerListingsByTab(listings, 'pending').length,
       sold: filterUnifiedSellerListingsByTab(listings, 'sold').length,
+      hidden: filterUnifiedSellerListingsByTab(listings, 'hidden').length,
     }),
     [listings]
   );
@@ -422,6 +502,124 @@ export function SellerDashboard() {
     }
   };
 
+  const handleModuleStatusChange = async (
+    item: UnifiedSellerListing,
+    nextStatus: 'active' | 'rented' | 'unavailable'
+  ) => {
+    const busyKey = `${item.collectionName}:${item.id}`;
+    if (!item.id || busyIds[busyKey]) return;
+    setItemBusy(busyKey, true);
+    const autoApprove = shouldAutoApproveListing(profile);
+    try {
+      if (item.collectionName === 'accommodations') {
+        await toggleAccommodationStatus(
+          item.id,
+          nextStatus,
+          nextStatus === 'active' ? autoApprove || item.isApproved : undefined
+        );
+      } else if (item.collectionName === 'roommate_requests') {
+        await toggleRoommateStatus(
+          item.id,
+          nextStatus,
+          nextStatus === 'active' ? autoApprove || item.isApproved : undefined
+        );
+      } else if (item.collectionName === 'stores') {
+        const storeStatus = nextStatus === 'active' ? 'active' : 'unavailable';
+        await toggleStoreStatus(
+          item.id,
+          storeStatus,
+          storeStatus === 'active' ? autoApprove || item.isApproved : undefined
+        );
+      }
+      setListings((prev) => {
+        const next = prev.map((row) =>
+          row.collectionName === item.collectionName && row.id === item.id
+            ? {
+                ...row,
+                status: nextStatus,
+                isActive: nextStatus === 'active',
+                ...(nextStatus === 'active' && (autoApprove || item.isApproved)
+                  ? { isApproved: true }
+                  : {}),
+              }
+            : row
+        );
+        if (user?.uid) setFastCache(`seller_dash:${user.uid}`, next);
+        return next;
+      });
+      showToast(
+        nextStatus === 'rented'
+          ? 'Marked as rented / taken.'
+          : nextStatus === 'unavailable'
+            ? 'Hidden from public feed.'
+            : 'Published back to active.',
+        nextStatus === 'active' ? 'success' : 'info'
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Unable to update status.',
+        'error'
+      );
+    } finally {
+      setItemBusy(busyKey, false);
+    }
+  };
+
+  const handleOneTapRelist = async (item: UnifiedSellerListing) => {
+    if (!user?.uid || !item.id) return;
+    const busyKey = `${item.collectionName}:${item.id}`;
+    if (busyIds[busyKey]) return;
+    setItemBusy(busyKey, true);
+    const isAutoApproved = shouldAutoApproveListing(profile);
+    try {
+      await relistUnifiedSellerListing(item, user.uid, isAutoApproved);
+      const nextQty =
+        item.collectionName === 'products' && item._type === 'item'
+          ? typeof item.quantity === 'number' && item.quantity > 0
+            ? item.quantity
+            : 1
+          : item.quantity;
+
+      setListings((prev) => {
+        const next = prev.map((row) =>
+          row.collectionName === item.collectionName && row.id === item.id
+            ? {
+                ...row,
+                status: 'active' as const,
+                isActive: true,
+                isApproved: isAutoApproved,
+                quantity: nextQty,
+                productRef: row.productRef
+                  ? {
+                      ...row.productRef,
+                      status: 'active' as const,
+                      isActive: true,
+                      isApproved: isAutoApproved,
+                      ...(typeof nextQty === 'number' ? { quantity: nextQty } : {}),
+                    }
+                  : undefined,
+              }
+            : row
+        );
+        setFastCache(`seller_dash:${user.uid}`, next);
+        return next;
+      });
+      showToast(
+        isAutoApproved
+          ? 'Relisted and live on the marketplace!'
+          : 'Relisted and submitted for Admin approval.',
+        'success'
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Unable to relist item.',
+        'error'
+      );
+    } finally {
+      setItemBusy(busyKey, false);
+    }
+  };
+
   const handleConfirmDelete = async () => {
     if (!deleteTarget?.id || deleting) return;
     const { id, collectionName } = deleteTarget;
@@ -449,6 +647,94 @@ export function SellerDashboard() {
     }
   };
 
+  const openPromoModal = (item: UnifiedSellerListing) => {
+    setPromoTarget(item);
+    setPromoPackageDays(7);
+    setPromoNote('');
+    setSubmittedPromoWhatsAppUrl(null);
+  };
+
+  const handleSubmitPromoEnquiry = async () => {
+    if (!user?.uid || !promoTarget?.id || submittingPromo) return;
+    if (!profile?.isVerified) {
+      showToast('Only verified sellers can request Featured Spotlight.', 'error');
+      return;
+    }
+
+    const pkg =
+      promoPackages.find((p) => p.days === promoPackageDays) || promoPackages[1];
+    const targetType: PromoTargetType =
+      promoTarget._type === 'store'
+        ? 'store'
+        : promoTarget._type === 'accommodation'
+          ? 'accommodation'
+          : promoTarget._type === 'service'
+            ? 'service'
+            : 'item';
+    const sellerName =
+      profile?.businessName?.trim() ||
+      profile?.fullName?.trim() ||
+      user.displayName ||
+      'Verified Seller';
+
+    setSubmittingPromo(true);
+    try {
+      const requestId = await submitPromoRequest({
+        sellerId: user.uid,
+        sellerName,
+        targetId: promoTarget.id,
+        targetType,
+        targetTitle: promoTarget.title,
+        targetImage: promoTarget.thumbnail,
+        packageDays: pkg.days,
+        priceNaira: pkg.priceNaira,
+        note: promoNote,
+      });
+
+      const waUrl = buildPromoEnquiryWhatsAppUrl({
+        adminPhone:
+          platformSettings.promoWhatsappNumber ||
+          DEFAULT_PLATFORM_SETTINGS.promoWhatsappNumber ||
+          '2348000000000',
+        requestId,
+        sellerName,
+        targetTitle: promoTarget.title,
+        targetType,
+        packageDays: pkg.days,
+        priceNaira: pkg.priceNaira,
+        note: promoNote,
+      });
+      setSubmittedPromoWhatsAppUrl(waUrl);
+      const updated = await getSellerPromoRequests(user.uid).catch(() => []);
+      if (updated.length > 0) setPromoRequests(updated);
+      showToast(
+        'Promotion request recorded! Tap the WhatsApp button below to message Admin.',
+        'success'
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Could not create promo request.',
+        'error'
+      );
+    } finally {
+      setSubmittingPromo(false);
+    }
+  };
+
+  const handleCancelPromoRequest = async (reqId: string) => {
+    if (!reqId) return;
+    try {
+      await cancelPendingPromoRequest(reqId);
+      setPromoRequests((prev) => prev.filter((r) => r.id !== reqId));
+      showToast('Pending promotion request canceled.', 'info');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Unable to cancel request.',
+        'error'
+      );
+    }
+  };
+
   useEffect(() => {
     saveDashboardMode('seller');
   }, []);
@@ -460,6 +746,9 @@ export function SellerDashboard() {
         description="Manage all your Items, Services, Accommodations, Roommate posts, and Stores on Epe Market Plug."
         noIndex
       />
+      <div className="pt-4">
+        <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
+      </div>
       <DashboardModeSwitcher activeMode="seller" />
       <DashboardOnboardingBanners profile={profile} />
 
@@ -527,74 +816,243 @@ export function SellerDashboard() {
           ))}
         </div>
       ) : (
-        <section
-          aria-label="Seller overview statistics"
-          className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
-        >
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex items-start justify-between gap-3">
-            <div className="space-y-1 min-w-0">
-              <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
-                Total Listings
-              </p>
-              <p className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tabular-nums">
-                {stats.totalListings}
-              </p>
+        <>
+          <section
+            aria-label="Seller overview statistics"
+            className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+          >
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex items-start justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+                  Total Listings
+                </p>
+                <p className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tabular-nums">
+                  {stats.totalListings}
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0">
+                <Package className="w-5 h-5" aria-hidden="true" />
+              </div>
             </div>
-            <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0">
-              <Package className="w-5 h-5" aria-hidden="true" />
-            </div>
-          </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex items-start justify-between gap-3">
-            <div className="space-y-1 min-w-0">
-              <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
-                Active
-              </p>
-              <p className="text-2xl sm:text-3xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                {stats.activeListings}
-              </p>
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex items-start justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+                  Active
+                </p>
+                <p className="text-2xl sm:text-3xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                  {stats.activeListings}
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+              </div>
             </div>
-            <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
-            </div>
-          </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex items-start justify-between gap-3">
-            <div className="space-y-1 min-w-0">
-              <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
-                Pending Approval
-              </p>
-              <p className="text-2xl sm:text-3xl font-bold text-amber-700 dark:text-amber-400 tabular-nums">
-                {stats.pendingApproval}
-              </p>
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex items-start justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+                  Pending Approval
+                </p>
+                <p className="text-2xl sm:text-3xl font-bold text-amber-700 dark:text-amber-400 tabular-nums">
+                  {stats.pendingApproval}
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <Clock className="w-5 h-5" aria-hidden="true" />
+              </div>
             </div>
-            <div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
-              <Clock className="w-5 h-5" aria-hidden="true" />
-            </div>
-          </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex items-start justify-between gap-3">
-            <div className="space-y-1 min-w-0">
-              <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
-                Total Views
-              </p>
-              <p className="text-2xl sm:text-3xl font-bold text-blue-700 dark:text-blue-400 tabular-nums">
-                {stats.totalViews.toLocaleString()}
-              </p>
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex items-start justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+                  Total Views
+                </p>
+                <p className="text-2xl sm:text-3xl font-bold text-blue-700 dark:text-blue-400 tabular-nums">
+                  {analytics.totalViews.toLocaleString()}
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <Eye className="w-5 h-5" aria-hidden="true" />
+              </div>
             </div>
-            <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
-              <Eye className="w-5 h-5" aria-hidden="true" />
-            </div>
-          </div>
-        </section>
+          </section>
+
+          {/* Performance Analytics & Buyer Enquiries */}
+          {listings.length > 0 && (
+            <section
+              aria-label="Seller performance analytics"
+              className="grid grid-cols-1 lg:grid-cols-2 gap-4"
+            >
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4 text-primary-600 dark:text-blue-400" />
+                    <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                      Performance Analytics
+                    </h2>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    <TrendingUp className="w-3.5 h-3.5" />
+                    {analytics.conversionRatePct}% enquiry rate
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5 text-center">
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      Views
+                    </p>
+                    <p className="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums">
+                      {analytics.totalViews.toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60">
+                    <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+                      WhatsApp Leads
+                    </p>
+                    <p className="text-lg font-extrabold text-emerald-900 dark:text-white tabular-nums">
+                      {analytics.totalContacts.toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60">
+                    <p className="text-[11px] font-medium text-blue-800 dark:text-blue-300">
+                      Conversion
+                    </p>
+                    <p className="text-lg font-extrabold text-blue-900 dark:text-white tabular-nums">
+                      {analytics.conversionRatePct}%
+                    </p>
+                  </div>
+                </div>
+
+                {analytics.topListings.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      Top Performing Listings
+                    </p>
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {analytics.topListings.map((top) => (
+                        <Link
+                          key={`top:${top.collectionName}:${top.id}`}
+                          to={top.detailPath}
+                          className="py-1.5 flex items-center justify-between gap-2 text-xs hover:text-primary-600 dark:hover:text-blue-400"
+                        >
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                            {top.title}
+                          </span>
+                          <span className="text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                            {top.viewCount || 0} views · {top.contactCount || 0} leads
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                      Recent Buyer Enquiries ({enquiries.length})
+                    </h2>
+                  </div>
+                  {profile?.isVerified && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                      <Sparkles className="w-3 h-3" />
+                      Tap &ldquo;Feature at Top&rdquo; below to boost sales
+                    </span>
+                  )}
+                </div>
+
+                {enquiries.length === 0 ? (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center bg-slate-50 dark:bg-slate-800/50 rounded-xl">
+                    Buyer WhatsApp taps on your listings will appear here automatically.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-44 overflow-y-auto">
+                    {enquiries.slice(0, 8).map((enq, idx) => (
+                      <div
+                        key={enq.id || `${enq.listingId}-${idx}`}
+                        className="py-2 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <Link
+                          to={`/marketplace/${enq.listingId}`}
+                          className="font-semibold text-slate-800 dark:text-slate-200 hover:underline truncate"
+                        >
+                          {enq.listingTitle}
+                        </Link>
+                        <span className="text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                          {formatEnquiryDate(enq.createdAt)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* Seller's Promo Requests Status Strip */}
+          {promoRequests.length > 0 && (
+            <section
+              aria-label="Featured spotlight requests"
+              className="bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/60 rounded-2xl p-4 space-y-2.5"
+            >
+              <div className="flex items-center gap-2">
+                <Flame className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  My Featured Spotlight Enquiries
+                </h2>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {promoRequests.slice(0, 4).map((req) => (
+                  <div
+                    key={req.id}
+                    className="bg-white dark:bg-slate-900 rounded-xl border border-amber-200/70 dark:border-amber-800/50 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900 dark:text-white truncate">
+                        {req.targetTitle}
+                      </p>
+                      <p className="text-slate-500 dark:text-slate-400 tabular-nums">
+                        {req.packageDays} Days · ₦{Math.round(req.priceNaira || 0).toLocaleString('en-NG')}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`px-2 py-0.5 rounded-md font-semibold capitalize ${
+                          req.status === 'approved'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                            : req.status === 'rejected'
+                              ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300'
+                              : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                        }`}
+                      >
+                        {req.status}
+                      </span>
+                      {req.status === 'pending' && req.id && (
+                        <button
+                          type="button"
+                          onClick={() => void handleCancelPromoRequest(req.id!)}
+                          className="text-slate-400 hover:text-red-600 dark:hover:text-red-400 font-semibold"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </>
       )}
 
       {/* Main Content */}
       {loading ? (
-        <div
-          aria-label="Loading seller listings"
-          className="space-y-4"
-        >
+        <div aria-label="Loading seller listings" className="space-y-4">
           {Array.from({ length: 3 }).map((_, index) => (
             <div
               key={index}
@@ -704,6 +1162,21 @@ export function SellerDashboard() {
                 const showStockButton = product ? canMarkOneAsSold(product) : false;
                 const toggleDisabled =
                   isBusy || (product ? !product.isActive && !isService && soldOut : true);
+                const isHidden =
+                  !item.isActive || item.status === 'unavailable';
+                const showRelistButton = soldOut || isHidden;
+                const isHousingOrRoommate =
+                  item.collectionName === 'accommodations' ||
+                  item.collectionName === 'roommate_requests';
+                const isStore = item.collectionName === 'stores';
+                const currentlyFeatured = isFeaturedCurrentlyActive(item);
+                const canFeature =
+                  Boolean(profile?.isVerified) &&
+                  item.isApproved &&
+                  item.isActive &&
+                  !soldOut &&
+                  item._type !== 'roommate' &&
+                  !currentlyFeatured;
 
                 return (
                   <article
@@ -729,6 +1202,12 @@ export function SellerDashboard() {
                           <div className="flex flex-wrap items-center gap-2">
                             <StatusBadgePill listing={item} />
                             <ModuleTypeBadge type={item._type} />
+                            {currentlyFeatured && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                <Sparkles className="w-3 h-3" />
+                                Featured ({getRemainingFeaturedDays(item.featuredUntil)}d left)
+                              </span>
+                            )}
                             {item.storeName && (
                               <>
                                 <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
@@ -830,6 +1309,38 @@ export function SellerDashboard() {
                         )}
 
                         <div className="flex items-center gap-2 flex-wrap">
+                          {/* Verified Seller Promo CTA */}
+                          {canFeature && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => openPromoModal(item)}
+                              className="min-h-[40px] whitespace-nowrap border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/70"
+                            >
+                              <Flame className="w-3.5 h-3.5" />
+                              <span>Feature at Top</span>
+                            </Button>
+                          )}
+
+                          {/* 1-Tap Relist for Sold / Rented / Hidden listings */}
+                          {showRelistButton && (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => void handleOneTapRelist(item)}
+                              className="min-h-[40px] whitespace-nowrap"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <RotateCcw className="w-3.5 h-3.5" />
+                              )}
+                              <span>Relist</span>
+                            </Button>
+                          )}
+
                           {/* Stock Management (Items only) */}
                           {showStockButton && (
                             <Button
@@ -848,7 +1359,38 @@ export function SellerDashboard() {
                             </Button>
                           )}
 
-                          {/* Edit Link (Marketplace Items & Services) */}
+                          {/* Mark Rented / Hide for Accommodations & Roommates */}
+                          {isHousingOrRoommate && !soldOut && item.isActive && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => void handleModuleStatusChange(item, 'rented')}
+                              className="min-h-[40px] whitespace-nowrap"
+                            >
+                              <PackageCheck className="w-3.5 h-3.5" />
+                              <span>Mark Rented</span>
+                            </Button>
+                          )}
+                          {(isHousingOrRoommate || isStore) && !soldOut && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() =>
+                                void handleModuleStatusChange(
+                                  item,
+                                  item.isActive ? 'unavailable' : 'active'
+                                )
+                              }
+                              className="min-h-[40px] whitespace-nowrap"
+                            >
+                              <EyeOff className="w-3.5 h-3.5" />
+                              <span>{item.isActive ? 'Hide' : 'Show'}</span>
+                            </Button>
+                          )}
+
+                          {/* Edit Link (All editable modules) */}
                           {item.editPath && (
                             <Link
                               to={item.editPath}
@@ -859,7 +1401,7 @@ export function SellerDashboard() {
                             </Link>
                           )}
 
-                          {/* Delete Button (All 4 modules) */}
+                          {/* Delete Button */}
                           <button
                             type="button"
                             disabled={isBusy}
@@ -881,6 +1423,157 @@ export function SellerDashboard() {
         </section>
       )}
 
+      {/* Featured Promotion Enquiry Modal (Verified Sellers) */}
+      {promoTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="promo-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm"
+          onClick={() => !submittingPromo && setPromoTarget(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Flame className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2
+                    id="promo-modal-title"
+                    className="text-base font-bold text-slate-900 dark:text-white"
+                  >
+                    Feature at Top of Home
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[240px]">
+                    {promoTarget.title}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={submittingPromo}
+                onClick={() => setPromoTarget(null)}
+                aria-label="Close promotion modal"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {submittedPromoWhatsAppUrl ? (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 space-y-1.5">
+                  <p className="font-bold">Promotion Enquiry Saved!</p>
+                  <p>
+                    Tap below to message Admin on WhatsApp with your listing reference. Once you complete the transfer, Admin will pin your listing to the top Featured Campus Deals row.
+                  </p>
+                </div>
+                <a
+                  href={submittedPromoWhatsAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Open WhatsApp Enquiry</span>
+                </a>
+                <Button
+                  type="button"
+                  variant="outline"
+                  fullWidth
+                  onClick={() => setPromoTarget(null)}
+                >
+                  Done
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Choose Spotlight Duration
+                  </p>
+                  <div className="grid grid-cols-1 gap-2">
+                    {promoPackages.map((pkg) => {
+                      const active = promoPackageDays === pkg.days;
+                      return (
+                        <button
+                          key={pkg.days}
+                          type="button"
+                          onClick={() => setPromoPackageDays(pkg.days)}
+                          className={`p-3 rounded-xl border text-left flex items-center justify-between gap-3 transition-colors ${
+                            active
+                              ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/40'
+                              : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                            {pkg.label}
+                          </span>
+                          <span className="text-sm font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">
+                            ₦{Math.round(pkg.priceNaira).toLocaleString('en-NG')}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="promo-note"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    Optional Note for Admin
+                  </label>
+                  <input
+                    id="promo-note"
+                    type="text"
+                    maxLength={160}
+                    value={promoNote}
+                    onChange={(e) => setPromoNote(e.target.value)}
+                    placeholder="e.g. Weekend flash discount on campus"
+                    className="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={submittingPromo}
+                    onClick={() => setPromoTarget(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    disabled={submittingPromo}
+                    onClick={() => void handleSubmitPromoEnquiry()}
+                  >
+                    {submittingPromo ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Submitting...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Flame className="w-4 h-4" />
+                        <span>Request &amp; Enquire</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
         <div
@@ -893,7 +1586,7 @@ export function SellerDashboard() {
           }}
         >
           <div
-            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl p-6 space-y-5"
+            className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl p-5 sm:p-6 space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

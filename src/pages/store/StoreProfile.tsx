@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -9,9 +9,13 @@ import {
   MapPin,
   MessageCircle,
   PackageOpen,
+  Pencil,
   Share2,
   ShieldAlert,
   Store as StoreIcon,
+  Truck,
+  UserCheck,
+  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -25,10 +29,16 @@ import {
   getFastCacheEnvelope,
   setFastCache,
 } from '../../lib/fastCache';
+import { compactListingsForCache } from '../../lib/firestoreQueryCache';
 import { warmImages } from '../../lib/imageCache';
 import { saveRecentlyViewed } from '../../lib/recentlyViewed';
 import { fetchReviewsForTarget } from '../../lib/reviewService';
 import { shareListing } from '../../lib/shareUtils';
+import {
+  getTargetFollowerCount,
+  isFollowingTarget,
+  toggleFollowTarget,
+} from '../../lib/followService';
 import { getPublicUserProfile } from '../../lib/sellerService';
 import {
   getApprovedProductsByStoreId,
@@ -96,6 +106,48 @@ export function StoreProfile() {
   const [error, setError] = useState<string | null>(null);
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [selectedStoreImageIndex, setSelectedStoreImageIndex] = useState(0);
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [followerCount, setFollowerCount] = useState(0);
+  const [followBusy, setFollowBusy] = useState(false);
+
+  const storeRef = useRef(store);
+  storeRef.current = store;
+
+  useLayoutEffect(() => {
+    setSelectedStoreImageIndex(0);
+    setError(null);
+    if (!id) {
+      setStore(null);
+      setOwnerProfile(null);
+      setProducts([]);
+      setReviews([]);
+      setLoading(false);
+      return;
+    }
+    const cachedProfile = getFastCache<CachedStoreProfile>(`store_profile:${id}`);
+    if (cachedProfile) {
+      setStore(cachedProfile.store);
+      setOwnerProfile(cachedProfile.ownerProfile);
+      setProducts(cachedProfile.products);
+      setReviews(cachedProfile.reviews);
+      setLoading(false);
+      return;
+    }
+    const fallbackStore = getFastCache<Store>(`store:${id}`);
+    if (fallbackStore) {
+      setStore(fallbackStore);
+      setOwnerProfile(null);
+      setProducts([]);
+      setReviews([]);
+      setLoading(false);
+    } else if (storeRef.current?.id !== id) {
+      setStore(null);
+      setOwnerProfile(null);
+      setProducts([]);
+      setReviews([]);
+      setLoading(true);
+    }
+  }, [id]);
 
   useEffect(() => {
     if (!id) return;
@@ -217,7 +269,16 @@ export function StoreProfile() {
             products: storeProducts,
             reviews: storeReviews,
           },
-          { idbOnly: true, isFull: true }
+          {
+            idbOnly: false,
+            isFull: true,
+            localData: {
+              store: storeRecord,
+              ownerProfile: ownerData,
+              products: compactListingsForCache(storeProducts, 8),
+              reviews: storeReviews.slice(0, 10),
+            },
+          }
         );
       }
     } catch (err) {
@@ -237,8 +298,6 @@ export function StoreProfile() {
     void loadStoreProfile();
   }, [loadStoreProfile]);
 
-  const storeRef = useRef(store);
-  storeRef.current = store;
   const ownerProfileRef = useRef(ownerProfile);
   ownerProfileRef.current = ownerProfile;
   const productsRef = useRef(products);
@@ -304,8 +363,14 @@ export function StoreProfile() {
           (storeChanged || ownerChanged || productsChanged || reviewsChanged)
         ) {
           setFastCache(`store_profile:${id}`, next, {
-            idbOnly: true,
+            idbOnly: false,
             isFull: true,
+            localData: {
+              store: next.store,
+              ownerProfile: next.ownerProfile,
+              products: compactListingsForCache(next.products, 8),
+              reviews: next.reviews.slice(0, 10),
+            },
           });
         }
         setLoading(false);
@@ -327,6 +392,30 @@ export function StoreProfile() {
       isVerified: Boolean(ownerProfile?.isVerified || store.ownerSnapshot?.isVerified),
     });
   }, [store, ownerProfile?.isVerified]);
+
+  useEffect(() => {
+    const targetId = store?.id || id;
+    if (!targetId) return;
+    const isStoreOwner = Boolean(
+      user?.uid && store?.ownerId && user.uid === store.ownerId
+    );
+    let cancelled = false;
+    void (async () => {
+      const [count, following] = await Promise.all([
+        getTargetFollowerCount(targetId),
+        user?.uid && !isStoreOwner
+          ? isFollowingTarget(user.uid, targetId)
+          : Promise.resolve(false),
+      ]);
+      if (!cancelled) {
+        setFollowerCount(count);
+        setIsFollowing(following);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [store?.id, store?.ownerId, id, user?.uid]);
 
   if (loading) {
     return (
@@ -362,18 +451,26 @@ export function StoreProfile() {
 
   if (!store) {
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-5">
         <SeoHead
           title="Store Not Found"
           ogTitle="Store Not Found — Epe Market Plug"
           description="This storefront may have been removed or is awaiting admin approval."
         />
+        <button
+          type="button"
+          onClick={handleGoBack}
+          className="inline-flex items-center gap-1.5 py-2 pr-3 -ml-1 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>{canGoBack ? 'Go Back' : 'Back to Services & Stores'}</span>
+        </button>
         <EmptyState
           icon={StoreIcon}
           title="Store not found"
           description="This campus storefront may have been removed or is awaiting admin approval."
-          actionLabel="Browse Services & Stores"
-          actionTo="/services?tab=stores"
+          actionLabel={canGoBack ? 'Go Back' : 'Browse Services & Stores'}
+          onAction={handleGoBack}
         />
       </div>
     );
@@ -404,6 +501,42 @@ export function StoreProfile() {
       )}`
     : '';
   const isOwner = Boolean(user?.uid && user.uid === store.ownerId);
+
+  const handleToggleFollow = async () => {
+    const targetId = store.id || id;
+    if (!targetId) return;
+    if (!user?.uid) {
+      showToast('Please log in to follow stores.', 'info');
+      navigate('/login', { state: { from: location.pathname } });
+      return;
+    }
+    if (isOwner || followBusy) return;
+    setFollowBusy(true);
+    try {
+      const next = await toggleFollowTarget({
+        followerId: user.uid,
+        targetId,
+        ownerId: store.ownerId,
+        targetType: 'store',
+        targetName: store.name,
+        targetImage: store.images?.[0] || store.logoUrl,
+        currentlyFollowing: isFollowing,
+      });
+      setIsFollowing(next);
+      setFollowerCount((c) => Math.max(0, c + (next ? 1 : -1)));
+      showToast(
+        next ? `Following ${store.name}.` : `Unfollowed ${store.name}.`,
+        next ? 'success' : 'info'
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Unable to update follow status.',
+        'error'
+      );
+    } finally {
+      setFollowBusy(false);
+    }
+  };
 
   const storeImages =
     Array.isArray(store.images) && store.images.length > 0
@@ -567,6 +700,10 @@ export function StoreProfile() {
                     <span>View on Map</span>
                   </a>
                 )}
+
+                <span className="text-slate-500 dark:text-slate-400 font-medium tabular-nums">
+                  {followerCount} {followerCount === 1 ? 'follower' : 'followers'}
+                </span>
               </div>
 
               <div className="pt-1">
@@ -596,6 +733,33 @@ export function StoreProfile() {
 
           <div className="flex flex-col items-stretch md:items-end gap-2.5 w-full md:w-auto shrink-0">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              {isOwner && store.id && (
+                <Link
+                  to={`/store/edit/${store.id}`}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
+                >
+                  <Pencil className="w-4 h-4" />
+                  <span>Edit Store</span>
+                </Link>
+              )}
+
+              {!isOwner && (
+                <Button
+                  type="button"
+                  variant={isFollowing ? 'secondary' : 'primary'}
+                  disabled={followBusy}
+                  onClick={() => void handleToggleFollow()}
+                  className="min-h-[44px] px-4 py-3 rounded-xl whitespace-nowrap"
+                >
+                  {isFollowing ? (
+                    <UserCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <UserPlus className="w-4 h-4" />
+                  )}
+                  <span>{isFollowing ? 'Following' : 'Follow Store'}</span>
+                </Button>
+              )}
+
               {whatsappHref && (
                 <a
                   href={whatsappHref}
@@ -627,18 +791,28 @@ export function StoreProfile() {
               </Button>
             </div>
 
-            {!isOwner && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleReportClick}
-                className="text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 hover:border-red-200 dark:hover:border-red-800 hover:bg-red-50 dark:hover:bg-red-950/50 self-stretch sm:self-end"
+            <div className="flex flex-wrap items-center justify-between md:justify-end gap-3">
+              <Link
+                to={`/delivery?item=${encodeURIComponent(store.name)}`}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-600 dark:text-blue-400 hover:underline"
               >
-                <Flag className="w-3.5 h-3.5" />
-                <span>Report User</span>
-              </Button>
-            )}
+                <Truck className="w-3.5 h-3.5 shrink-0" />
+                <span>Need campus delivery? Schedule Epe pickup →</span>
+              </Link>
+
+              {!isOwner && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleReportClick}
+                  className="text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 hover:border-red-200 dark:hover:border-red-800 hover:bg-red-50 dark:hover:bg-red-950/50"
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  <span>Report User</span>
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </Card>

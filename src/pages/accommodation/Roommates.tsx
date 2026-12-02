@@ -9,11 +9,13 @@ import {
   useState,
 } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '../../components/ui/BackButton';
 import {
   ExternalLink,
   GraduationCap,
   MapPin,
   MessageCircle,
+  Pencil,
   Plus,
   Search,
   SearchX,
@@ -42,6 +44,7 @@ import {
   resolveAccountType,
   shouldAutoApproveListing,
 } from '../../lib/authHelpers';
+import { notifyFollowersOfNewListing } from '../../lib/alertTriggerService';
 import { compactListingsForCache } from '../../lib/firestoreQueryCache';
 import { getTimestampMillis } from '../../lib/homeHelpers';
 import { warmImages } from '../../lib/imageCache';
@@ -629,6 +632,13 @@ export function Roommates() {
       });
 
       if (isAutoApproved) {
+        void notifyFollowersOfNewListing({
+          sellerId: user.uid,
+          sellerName:
+            profile?.fullName || user.displayName || 'Epe Market Plug Student',
+          listingTitle: title.trim(),
+          link: '/roommates',
+        });
         showToast('Roommate request published and live!', 'success');
         void loadRequests(true);
       } else {
@@ -682,6 +692,7 @@ export function Roommates() {
 
       {/* Page Heading */}
       <div className="space-y-1 min-w-0">
+        <BackButton fallbackPath="/accommodation" fallbackLabel="Back to Accommodation" />
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
           Roommate Matching
         </h1>
@@ -711,7 +722,7 @@ export function Roommates() {
                 onChange={(e) =>
                   setTypeFilter(e.target.value as 'all' | RoommateRequestType)
                 }
-                className="block w-full min-w-0 px-3 py-2 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+                className="block w-full min-w-0 px-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
               >
                 <option value="all">All Requests</option>
                 {ROOMMATE_TYPE_OPTIONS.map((opt) => (
@@ -745,7 +756,7 @@ export function Roommates() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Location or preference (Igbogbo, female, quiet)..."
                   aria-label="Location or Preferences"
-                  className="block w-full min-w-0 pl-9 pr-3 py-2 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+                  className="block w-full min-w-0 pl-9 pr-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
                 />
               </div>
             </div>
@@ -827,7 +838,7 @@ export function Roommates() {
           onClick={handleCloseRoommateDetail}
         >
           <div
-            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 space-y-5"
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
@@ -984,6 +995,15 @@ export function Roommates() {
             </p>
 
             <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              {user?.uid && user.uid === selectedRequest.userId && selectedRequest.id && (
+                <Link
+                  to={`/roommates/edit/${selectedRequest.id}`}
+                  className="min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold shadow-sm transition-colors shrink-0"
+                >
+                  <Pencil className="w-4 h-4" />
+                  <span>Edit Post</span>
+                </Link>
+              )}
               <a
                 href={buildRoommateWhatsAppUrl(
                   selectedRequest.whatsappNumber || '',
@@ -1020,7 +1040,7 @@ export function Roommates() {
           onClick={() => !submitting && setCreateOpen(false)}
         >
           <div
-            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 space-y-5"
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -1134,7 +1154,7 @@ export function Roommates() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Describe the apartment/room arrangement, move-in timeline, and expectations..."
-                  className="block w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="block w-full min-w-0 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
                 <p className="text-xs text-slate-500 dark:text-slate-400">Minimum 5 characters.</p>
               </div>

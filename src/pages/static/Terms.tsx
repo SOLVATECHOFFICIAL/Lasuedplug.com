@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { FileText, MessageCircle, Scale, ShieldAlert } from 'lucide-react';
 import { SUPPORT_LINK } from '../../lib/constants';
 import { Card } from '../../components/ui/Card';
+import { BackButton } from '../../components/ui/BackButton';
 import { SeoHead } from '../../components/seo/SeoHead';
 
 export function TermsPage() {
@@ -12,6 +13,9 @@ export function TermsPage() {
         description="Read the Epe Market Plug (Epe Marketplace) Terms of Service, user responsibilities, and limitation of liability."
       />
       <header className="space-y-3">
+        <div>
+          <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
+        </div>
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary-600 dark:text-primary-400">
           <Scale className="w-4 h-4" />
           Legal Terms &amp; Liability Shield
@@ -20,7 +24,7 @@ export function TermsPage() {
           Terms of Service
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          By creating an account or using Epe Market Plug (Ekpemarketplace), you agree to these Terms of Service.
+          By creating an account or using Epe Market Plug (Epe Marketplace), you agree to these Terms of Service.
         </p>
       </header>
 
@@ -44,7 +48,7 @@ export function TermsPage() {
             1. Independent Epe Community Platform
           </h2>
           <p>
-            Epe Market Plug (Ekpemarketplace) is an independent marketplace discovery service. It is NOT affiliated
+            Epe Market Plug (Epe Marketplace) is an independent marketplace discovery service. It is NOT affiliated
             with, endorsed by, or operated by LASUED, LASU, YABATECH, Augustine University, or any
             technical or vocational institution in Epe. Institution names are referenced solely to help
             community members identify nearby campuses and sellers.

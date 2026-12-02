@@ -2,13 +2,40 @@
   "id": "/",
   "name": "Epe Market Plug",
   "short_name": "Epe Market Plug",
-  "description": "Epe Marketplace — buy, sell, book services & find accommodation across Epe schools, technical colleges, and local businesses.",
+  "description": "Epe Marketplace — buy, sell, book services, find hostels & roommates, and schedule Epe delivery across LASUED, LASU Epe, YABATECH Epe, Augustine University, Odomola, Araga, and Epe Main Market.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#ffffff",
   "theme_color": "#1d4ed8",
+  "categories": ["shopping", "lifestyle", "business"],
+  "shortcuts": [
+    {
+      "name": "Marketplace",
+      "short_name": "Market",
+      "url": "/marketplace",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Services & Stores",
+      "short_name": "Services",
+      "url": "/services",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Epe Housing",
+      "short_name": "Housing",
+      "url": "/accommodation",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Epe Delivery",
+      "short_name": "Delivery",
+      "url": "/delivery",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+    }
+  ],
   "icons": [
     {
       "src": "/pwa-192x192.png",

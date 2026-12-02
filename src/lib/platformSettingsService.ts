@@ -1,7 +1,9 @@
 import { doc, onSnapshot, serverTimestamp, setDoc, Unsubscribe } from 'firebase/firestore';
 import { db } from './firebase';
 import {
+  DEFAULT_PLATFORM_SETTINGS,
   GLOBAL_SETTINGS_DOC_ID,
+  normalizePlatformSettings,
   PLATFORM_SETTINGS_COLLECTION,
   PlatformSettings,
 } from './platformSettingsHelpers';
@@ -11,7 +13,7 @@ export function subscribeToPlatformSettings(
   onError?: (error: Error) => void
 ): Unsubscribe {
   if (!db) {
-    onUpdate({ maintenanceMode: false });
+    onUpdate({ ...DEFAULT_PLATFORM_SETTINGS });
     return () => {};
   }
 
@@ -20,35 +22,17 @@ export function subscribeToPlatformSettings(
     ref,
     (snap) => {
       if (!snap.exists()) {
-        onUpdate({ maintenanceMode: false });
+        onUpdate({ ...DEFAULT_PLATFORM_SETTINGS });
         return;
       }
       const data = snap.data() as Partial<PlatformSettings>;
-      onUpdate({
-        maintenanceMode: Boolean(data.maintenanceMode),
-        academicSessionCount:
-          typeof data.academicSessionCount === 'number'
-            ? data.academicSessionCount
-            : 0,
-        lastSessionRolloverAt: data.lastSessionRolloverAt,
-        lastSessionRolloverBy: data.lastSessionRolloverBy,
-        lastSessionPromotedCount:
-          typeof data.lastSessionPromotedCount === 'number'
-            ? data.lastSessionPromotedCount
-            : 0,
-        lastSessionGraduatedCount:
-          typeof data.lastSessionGraduatedCount === 'number'
-            ? data.lastSessionGraduatedCount
-            : 0,
-        updatedAt: data.updatedAt,
-        updatedBy: data.updatedBy,
-      });
+      onUpdate(normalizePlatformSettings(data));
     },
     (err) => {
       if (onError) {
         onError(err);
       }
-      onUpdate({ maintenanceMode: false });
+      onUpdate({ ...DEFAULT_PLATFORM_SETTINGS });
     }
   );
 }
@@ -66,6 +50,54 @@ export async function updateMaintenanceMode(
     ref,
     {
       maintenanceMode: enabled,
+      updatedAt: serverTimestamp(),
+      updatedBy: updatedBy || '',
+    },
+    { merge: true }
+  );
+}
+
+export async function updateHomeInfiniteLoop(
+  enabled: boolean,
+  updatedBy?: string | null
+): Promise<void> {
+  if (!db) {
+    throw new Error('Firebase is not configured. Check your environment setup.');
+  }
+
+  const ref = doc(db, PLATFORM_SETTINGS_COLLECTION, GLOBAL_SETTINGS_DOC_ID);
+  await setDoc(
+    ref,
+    {
+      homeInfiniteLoop: enabled,
+      updatedAt: serverTimestamp(),
+      updatedBy: updatedBy || '',
+    },
+    { merge: true }
+  );
+}
+
+export async function updatePromoSettings(
+  input: {
+    promoWhatsappNumber: string;
+    promoRate3Days: number;
+    promoRate7Days: number;
+    promoRate14Days: number;
+  },
+  updatedBy?: string | null
+): Promise<void> {
+  if (!db) {
+    throw new Error('Firebase is not configured. Check your environment setup.');
+  }
+
+  const ref = doc(db, PLATFORM_SETTINGS_COLLECTION, GLOBAL_SETTINGS_DOC_ID);
+  await setDoc(
+    ref,
+    {
+      promoWhatsappNumber: input.promoWhatsappNumber.trim(),
+      promoRate3Days: Math.max(0, Math.round(input.promoRate3Days)),
+      promoRate7Days: Math.max(0, Math.round(input.promoRate7Days)),
+      promoRate14Days: Math.max(0, Math.round(input.promoRate14Days)),
       updatedAt: serverTimestamp(),
       updatedBy: updatedBy || '',
     },

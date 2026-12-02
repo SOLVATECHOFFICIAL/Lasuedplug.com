@@ -2,7 +2,6 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowLeft,
   Clock,
   Loader2,
   MapPin,
@@ -19,6 +18,7 @@ import {
   resolveAccountType,
   shouldAutoApproveListing,
 } from '../../lib/authHelpers';
+import { notifyFollowersOfNewListing } from '../../lib/alertTriggerService';
 import {
   formatOpeningHoursRange,
   StoreCreateValidationErrors,
@@ -29,6 +29,7 @@ import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Button } from '../../components/ui/Button';
+import { BackButton } from '../../components/ui/BackButton';
 import { ImageUploadGrid } from '../../components/forms/ImageUploadGrid';
 import { LocationPinField } from '../../components/forms/LocationPinField';
 
@@ -170,7 +171,7 @@ export function CreateStore() {
 
       const isAutoApproved = shouldAutoApproveListing(profile);
       const ownerAvatar = getUserAvatarUrl(profile);
-      await createStore({
+      const createdStore = await createStore({
         ownerId: user.uid,
         name: name.trim(),
         description: description.trim(),
@@ -199,6 +200,17 @@ export function CreateStore() {
         },
       });
 
+      if (isAutoApproved && createdStore.id) {
+        void notifyFollowersOfNewListing({
+          sellerId: user.uid,
+          sellerName:
+            profile?.fullName || user.displayName || 'Epe Market Plug Seller',
+          storeName: createdStore.name,
+          listingTitle: `${createdStore.name} (New Campus Store)`,
+          link: `/store/${createdStore.id}`,
+        });
+      }
+
       showToast(
         isAutoApproved
           ? 'Campus Store published and live immediately!'
@@ -222,13 +234,10 @@ export function CreateStore() {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-10 pb-24 md:pb-12 space-y-6">
       <div className="space-y-2">
-        <Link
-          to="/dashboard/seller"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Seller Dashboard</span>
-        </Link>
+        <BackButton
+          fallbackPath="/dashboard/seller"
+          fallbackLabel="Back to Seller Dashboard"
+        />
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
           Open a Campus Store
         </h1>

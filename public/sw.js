@@ -1,6 +1,6 @@
-const CACHE_NAME = 'epemarketplug-static-v5';
-const IMAGE_CACHE_NAME = 'epemarketplug-images-v1';
-const MAX_IMAGE_CACHE_ENTRIES = 250;
+const CACHE_NAME = 'epemarketplug-static-v6';
+const IMAGE_CACHE_NAME = 'epemarketplug-images-v2';
+const MAX_IMAGE_CACHE_ENTRIES = 500;
 
 const APP_SHELL_ASSETS = [
   '/',

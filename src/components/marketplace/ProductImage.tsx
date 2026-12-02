@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import { Camera } from 'lucide-react';
-import { markImageWarmed } from '../../lib/imageCache';
+import { isImageWarmed, markImageWarmed } from '../../lib/imageCache';
 import { resolveListingImageUrl } from '../../lib/seedAssets';
 
 interface ProductImageProps {
@@ -36,7 +36,8 @@ export const ProductImage = memo(function ProductImage({
     );
   }
 
-  const priorityProps = priority
+  const isEager = priority || isImageWarmed(resolvedSrc);
+  const priorityProps = isEager
     ? ({ fetchpriority: 'high' } as Record<string, string>)
     : undefined;
 
@@ -44,8 +45,8 @@ export const ProductImage = memo(function ProductImage({
     <img
       src={resolvedSrc}
       alt={alt}
-      loading="lazy"
-      decoding="async"
+      loading={isEager ? 'eager' : 'lazy'}
+      decoding={isEager ? 'sync' : 'async'}
       referrerPolicy="no-referrer"
       onLoad={() => markImageWarmed(resolvedSrc)}
       onError={() => setFailed(true)}

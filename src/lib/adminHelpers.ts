@@ -1,6 +1,7 @@
 import {
   Accommodation,
   AccountType,
+  DeliveryRider,
   Product,
   Report,
   RoommateRequest,
@@ -8,6 +9,7 @@ import {
   UserProfile,
   VerificationRequest,
 } from '../types';
+import { getDeliveryVehicleLabel } from './deliveryHelpers';
 import { getTimestampMillis } from './homeHelpers';
 import { isMarketerProfile } from './authHelpers';
 import { isServiceAd } from './sellerHelpers';
@@ -17,13 +19,15 @@ export type AdminModuleType =
   | 'service'
   | 'room'
   | 'roommate'
-  | 'store';
+  | 'store'
+  | 'rider';
 
 export type AdminCollectionName =
   | 'products'
   | 'accommodations'
   | 'roommate_requests'
-  | 'stores';
+  | 'stores'
+  | 'delivery_riders';
 
 export interface PendingAdminItem {
   id: string;
@@ -100,7 +104,7 @@ export function isUserAdmin(
 
 export function getAdminModuleLabel(
   type: AdminModuleType
-): 'Item' | 'Service' | 'Room' | 'Roommate' | 'Store' {
+): 'Item' | 'Service' | 'Room' | 'Roommate' | 'Store' | 'Delivery Rider' {
   switch (type) {
     case 'item':
       return 'Item';
@@ -112,6 +116,8 @@ export function getAdminModuleLabel(
       return 'Roommate';
     case 'store':
       return 'Store';
+    case 'rider':
+      return 'Delivery Rider';
   }
 }
 
@@ -193,6 +199,29 @@ export function mapStoreToPendingAdminItem(store: Store): PendingAdminItem {
     locationLabel: store.locationName || 'Epe Community',
     thumbnail: store.logoUrl,
     createdAt: store.createdAt,
+  };
+}
+
+export function mapRiderToPendingAdminItem(
+  rider: DeliveryRider
+): PendingAdminItem {
+  return {
+    id: rider.id || '',
+    _type: 'rider',
+    collectionName: 'delivery_riders',
+    ownerId: rider.userId,
+    ownerName: rider.fullName || rider.userSnapshot?.fullName || 'Delivery Rider',
+    title: `${rider.fullName} (${getDeliveryVehicleLabel(rider.vehicleType)})`,
+    description:
+      rider.notes?.trim() ||
+      `Covers: ${(rider.zones || []).join(', ') || 'Epe Campus'}`,
+    priceOrSubtitle:
+      typeof rider.baseFeeFrom === 'number' && rider.baseFeeFrom > 0
+        ? `From ${formatPendingAmount(rider.baseFeeFrom)}`
+        : 'Negotiable Fee',
+    locationLabel: (rider.zones || []).slice(0, 2).join(', ') || 'Epe Campus',
+    thumbnail: rider.userSnapshot?.profilePic,
+    createdAt: rider.createdAt,
   };
 }
 

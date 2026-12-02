@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { BackButton } from '../../components/ui/BackButton';
 import {
   Building2,
   Plus,
@@ -306,6 +307,7 @@ export function AccommodationIndex() {
 
       {/* Page Heading */}
       <div className="space-y-1 min-w-0">
+        <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
           Off-Campus Accommodation
         </h1>
@@ -350,7 +352,7 @@ export function AccommodationIndex() {
                 aria-label="Property Type"
                 value={selectedType}
                 onChange={(e) => setSelectedType(e.target.value)}
-                className="block w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+                className="block w-full min-w-0 px-2.5 sm:px-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
               >
                 <option value="all">All Types</option>
                 {ACCOMMODATION_TYPE_OPTIONS.map((opt) => (
@@ -375,7 +377,7 @@ export function AccommodationIndex() {
                 onChange={(e) =>
                   setSelectedPriceRange(e.target.value as AccommodationPriceRange)
                 }
-                className="block w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+                className="block w-full min-w-0 px-2.5 sm:px-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
               >
                 {ACCOMMODATION_PRICE_RANGES.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -402,7 +404,7 @@ export function AccommodationIndex() {
                     onChange={(e) => setLocationQuery(e.target.value)}
                     placeholder="Search location (Gate, Igbogbo, Epe)..."
                     aria-label="Location or Keyword"
-                    className="block w-full min-w-0 pl-9 pr-3 py-2 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+                    className="block w-full min-w-0 pl-9 pr-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
                   />
                 </div>
                 {hasActiveFilters && (

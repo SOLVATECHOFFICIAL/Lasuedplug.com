@@ -16,6 +16,7 @@ import { formatFirebaseAuthError } from '../../lib/authHelpers';
 import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
+import { BackButton } from '../../components/ui/BackButton';
 import { SeoHead } from '../../components/seo/SeoHead';
 
 const RESEND_COOLDOWN_SECONDS = 45;
@@ -166,12 +167,13 @@ export function VerifyEmailPage() {
   };
 
   return (
-    <div className="max-w-md mx-auto px-4 py-6 sm:py-10">
+    <div className="max-w-md mx-auto px-4 py-6 sm:py-10 space-y-4">
       <SeoHead
         title="Verify Email"
         description="Verify your email address to activate your Epe Market Plug account."
         noIndex
       />
+      <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
       <Card hoverable={false} className="p-5 sm:p-7 space-y-4">
         <div className="text-center space-y-2">
           <div className="flex items-center justify-center gap-2.5">

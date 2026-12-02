@@ -14,6 +14,15 @@ export function Footer() {
 
         <div className="flex items-center gap-3">
           <Link
+            to="/delivery"
+            className="font-medium text-slate-600 dark:text-slate-300 hover:text-brand-blue dark:hover:text-blue-400 transition-colors"
+          >
+            Delivery
+          </Link>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+            ·
+          </span>
+          <Link
             to="/about"
             className="font-medium text-slate-600 dark:text-slate-300 hover:text-brand-blue dark:hover:text-blue-400 transition-colors"
           >

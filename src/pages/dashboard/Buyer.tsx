@@ -7,8 +7,11 @@ import {
   MapPin,
   MessageCircle,
   PackageOpen,
+  Store as StoreIcon,
   Truck,
   User as UserIcon,
+  UserCheck,
+  UserMinus,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -26,12 +29,13 @@ import {
   getUserFavorites,
   toggleFavorite,
 } from '../../lib/buyerService';
+import { getUserFollows, toggleFollowTarget } from '../../lib/followService';
 import { getCategoryName } from '../../lib/categories';
 import {
   getProductLocationLabel,
   getProductPriceDisplay,
 } from '../../lib/marketplaceHelpers';
-import { Enquiry } from '../../types';
+import { Enquiry, FollowRecord } from '../../types';
 import { DashboardModeSwitcher } from '../../components/dashboard/DashboardModeSwitcher';
 import { DashboardOnboardingBanners } from '../../components/dashboard/DashboardOnboardingBanners';
 import { ProductImage } from '../../components/marketplace/ProductImage';
@@ -39,11 +43,13 @@ import { CardSkeletonGrid } from '../../components/feedback/Loading';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { Card } from '../../components/ui/Card';
+import { BackButton } from '../../components/ui/BackButton';
 import { UserAvatar } from '../../components/ui/UserAvatar';
 import { VerifiedBadge } from '../../components/ui/VerifiedBadge';
+import { Button } from '../../components/ui/Button';
 import { SeoHead } from '../../components/seo/SeoHead';
 
-type BuyerTab = 'saved' | 'enquiries';
+type BuyerTab = 'saved' | 'enquiries' | 'following';
 
 const SavedListingCard = memo(function SavedListingCard({
   entry,
@@ -188,6 +194,7 @@ export function BuyerDashboard() {
   interface CachedBuyerDash {
     savedItems: FavoriteWithListing[];
     enquiries: Enquiry[];
+    follows?: FollowRecord[];
   }
   const initialCached = user?.uid
     ? getFastCache<CachedBuyerDash>(`buyer_dash:${user.uid}`)
@@ -200,16 +207,21 @@ export function BuyerDashboard() {
   const [enquiries, setEnquiries] = useState<Enquiry[]>(
     () => initialCached?.enquiries ?? []
   );
+  const [follows, setFollows] = useState<FollowRecord[]>(
+    () => initialCached?.follows ?? []
+  );
   const [loading, setLoading] = useState<boolean>(
     () => Boolean(user?.uid) && !initialCached
   );
   const [error, setError] = useState<string | null>(null);
   const [removingIds, setRemovingIds] = useState<Record<string, boolean>>({});
+  const [unfollowBusyId, setUnfollowBusyId] = useState<string | null>(null);
 
   const loadBuyerData = useCallback(async () => {
     if (!user?.uid) {
       setSavedItems([]);
       setEnquiries([]);
+      setFollows([]);
       setLoading(false);
       return;
     }
@@ -218,21 +230,25 @@ export function BuyerDashboard() {
     if (cached) {
       setSavedItems(cached.savedItems);
       setEnquiries(cached.enquiries);
+      setFollows(cached.follows ?? []);
       setLoading(false);
     } else {
       setLoading(true);
     }
     setError(null);
     try {
-      const [favoritesResult, enquiriesResult] = await Promise.all([
+      const [favoritesResult, enquiriesResult, followsResult] = await Promise.all([
         getUserFavorites(user.uid),
         getUserEnquiries(user.uid),
+        getUserFollows(user.uid).catch(() => []),
       ]);
       setSavedItems(favoritesResult);
       setEnquiries(enquiriesResult);
+      setFollows(followsResult);
       setFastCache(`buyer_dash:${user.uid}`, {
         savedItems: favoritesResult,
         enquiries: enquiriesResult,
+        follows: followsResult,
       });
     } catch (err) {
       if (!cached) {
@@ -258,6 +274,7 @@ export function BuyerDashboard() {
       if (hydrated) {
         setSavedItems(hydrated.savedItems);
         setEnquiries(hydrated.enquiries);
+        setFollows(hydrated.follows ?? []);
         setLoading(false);
       }
     };
@@ -300,6 +317,7 @@ export function BuyerDashboard() {
       setFastCache(`buyer_dash:${user.uid}`, {
         savedItems: previous,
         enquiries,
+        follows,
       });
       const message =
         err instanceof Error && err.message
@@ -315,6 +333,44 @@ export function BuyerDashboard() {
     }
   };
 
+  const handleUnfollow = async (record: FollowRecord) => {
+    if (!user?.uid || unfollowBusyId) return;
+    setUnfollowBusyId(record.targetId);
+    const previous = follows;
+    const nextFollows = previous.filter((f) => f.targetId !== record.targetId);
+    setFollows(nextFollows);
+    setFastCache(`buyer_dash:${user.uid}`, {
+      savedItems,
+      enquiries,
+      follows: nextFollows,
+    });
+    try {
+      await toggleFollowTarget({
+        followerId: user.uid,
+        targetId: record.targetId,
+        ownerId: record.ownerId,
+        targetType: record.targetType,
+        targetName: record.targetName,
+        targetImage: record.targetImage,
+        currentlyFollowing: true,
+      });
+      showToast(`Unfollowed ${record.targetName}.`, 'info');
+    } catch (err) {
+      setFollows(previous);
+      setFastCache(`buyer_dash:${user.uid}`, {
+        savedItems,
+        enquiries,
+        follows: previous,
+      });
+      showToast(
+        err instanceof Error ? err.message : 'Could not unfollow.',
+        'error'
+      );
+    } finally {
+      setUnfollowBusyId(null);
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 space-y-6">
       <SeoHead
@@ -322,6 +378,9 @@ export function BuyerDashboard() {
         description="View your saved marketplace items and track sellers you have contacted on Epe Market Plug."
         noIndex
       />
+      <div className="pt-4">
+        <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
+      </div>
       <DashboardModeSwitcher activeMode="buyer" />
       <DashboardOnboardingBanners profile={profile} />
 
@@ -351,20 +410,20 @@ export function BuyerDashboard() {
         <div
           role="tablist"
           aria-label="Buyer dashboard sections"
-          className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl max-w-full w-full sm:w-auto"
+          className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl max-w-full w-full sm:w-auto overflow-x-auto hide-scrollbar"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'saved'}
             onClick={() => setActiveTab('saved')}
-            className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 active:scale-95 whitespace-nowrap shrink-0 flex items-center justify-center gap-2 min-h-[48px] md:min-h-[38px] ${
+            className={`flex-1 sm:flex-initial px-2.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 active:scale-95 whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 sm:gap-2 min-h-[48px] md:min-h-[38px] ${
               activeTab === 'saved'
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-semibold'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <Heart className="w-4 h-4 text-red-500" aria-hidden="true" />
+            <Heart className="w-4 h-4 text-red-500 shrink-0" aria-hidden="true" />
             <span>Saved Items</span>
             <span
               className={`tabular-nums text-xs ${
@@ -382,13 +441,13 @@ export function BuyerDashboard() {
             role="tab"
             aria-selected={activeTab === 'enquiries'}
             onClick={() => setActiveTab('enquiries')}
-            className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 active:scale-95 whitespace-nowrap shrink-0 flex items-center justify-center gap-2 min-h-[48px] md:min-h-[38px] ${
+            className={`flex-1 sm:flex-initial px-2.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 active:scale-95 whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 sm:gap-2 min-h-[48px] md:min-h-[38px] ${
               activeTab === 'enquiries'
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-semibold'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
             <span>My Enquiries</span>
             <span
               className={`tabular-nums text-xs ${
@@ -398,6 +457,30 @@ export function BuyerDashboard() {
               }`}
             >
               {enquiries.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'following'}
+            onClick={() => setActiveTab('following')}
+            className={`flex-1 sm:flex-initial px-2.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 active:scale-95 whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 sm:gap-2 min-h-[48px] md:min-h-[38px] ${
+              activeTab === 'following'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-semibold'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <UserCheck className="w-4 h-4 text-primary-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
+            <span>Following</span>
+            <span
+              className={`tabular-nums text-xs ${
+                activeTab === 'following'
+                  ? 'text-primary-600 dark:text-primary-400'
+                  : 'text-slate-400 dark:text-slate-500'
+              }`}
+            >
+              {follows.length}
             </span>
           </button>
         </div>
@@ -451,62 +534,130 @@ export function BuyerDashboard() {
             ))}
           </div>
         )
-      ) : enquiries.length === 0 ? (
+      ) : activeTab === 'enquiries' ? (
+        enquiries.length === 0 ? (
+          <EmptyState
+            icon={MessageCircle}
+            title="No enquiries yet"
+            description="When you message a seller on WhatsApp from a listing page, your enquiry history will appear here."
+            actionLabel="Explore Marketplace"
+            actionTo="/marketplace"
+          />
+        ) : (
+          <div className="space-y-3" aria-label="WhatsApp enquiry history">
+            {enquiries.map((enquiry, index) => (
+              <div
+                key={enquiry.id || `${enquiry.listingId}-${index}`}
+                className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:shadow-sm transition-shadow"
+              >
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <MessageCircle
+                      className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <Link
+                      to={`/marketplace/${enquiry.listingId}`}
+                      className="text-base font-bold text-slate-900 dark:text-white hover:text-primary-600 dark:hover:text-primary-400 transition-colors truncate"
+                    >
+                      {enquiry.listingTitle}
+                    </Link>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1.5">
+                      <UserIcon className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+                      <span>
+                        Seller ID:{' '}
+                        <span className="font-mono text-slate-700 dark:text-slate-300 break-all">
+                          {enquiry.sellerId}
+                        </span>
+                      </span>
+                    </span>
+
+                    <span className="inline-flex items-center gap-1.5 tabular-nums">
+                      <Calendar className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+                      <span>Contacted {formatEnquiryDate(enquiry.createdAt)}</span>
+                    </span>
+                  </div>
+                </div>
+
+                <Link
+                  to={`/marketplace/${enquiry.listingId}`}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[48px] md:min-h-[38px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 transition-all duration-200 active:scale-95 whitespace-nowrap shrink-0 self-start sm:self-auto"
+                >
+                  <span>View Listing</span>
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            ))}
+          </div>
+        )
+      ) : follows.length === 0 ? (
         <EmptyState
-          icon={MessageCircle}
-          title="No enquiries yet"
-          description="When you message a seller on WhatsApp from a listing page, your enquiry history will appear here."
+          icon={UserCheck}
+          title="Not following any sellers or stores yet"
+          description="Follow trusted Epe sellers or Campus Stores to get notified when they post new items or rooms."
           actionLabel="Explore Marketplace"
           actionTo="/marketplace"
         />
       ) : (
-        <div className="space-y-3" aria-label="WhatsApp enquiry history">
-          {enquiries.map((enquiry, index) => (
-            <div
-              key={enquiry.id || `${enquiry.listingId}-${index}`}
-              className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:shadow-sm transition-shadow"
-            >
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <MessageCircle
-                    className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <Link
-                    to={`/marketplace/${enquiry.listingId}`}
-                    className="text-base font-bold text-slate-900 dark:text-white hover:text-primary-600 dark:hover:text-primary-400 transition-colors truncate"
-                  >
-                    {enquiry.listingTitle}
-                  </Link>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                  <span className="inline-flex items-center gap-1.5">
-                    <UserIcon className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
-                    <span>
-                      Seller ID:{' '}
-                      <span className="font-mono text-slate-700 dark:text-slate-300">
-                        {enquiry.sellerId}
-                      </span>
-                    </span>
-                  </span>
-
-                  <span className="inline-flex items-center gap-1.5 tabular-nums">
-                    <Calendar className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
-                    <span>Contacted {formatEnquiryDate(enquiry.createdAt)}</span>
-                  </span>
-                </div>
-              </div>
-
-              <Link
-                to={`/marketplace/${enquiry.listingId}`}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[48px] md:min-h-[38px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 transition-all duration-200 active:scale-95 whitespace-nowrap shrink-0 self-start sm:self-auto"
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-label="Followed sellers and stores">
+          {follows.map((follow) => {
+            const targetHref =
+              follow.targetType === 'store'
+                ? `/store/${follow.targetId}`
+                : `/seller/${follow.targetId}`;
+            const busy = unfollowBusyId === follow.targetId;
+            return (
+              <div
+                key={follow.id || follow.targetId}
+                className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between gap-3 shadow-sm"
               >
-                <span>View Listing</span>
-                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              </Link>
-            </div>
-          ))}
+                <Link
+                  to={targetHref}
+                  className="flex items-center gap-3 min-w-0 flex-1 group"
+                >
+                  <UserAvatar
+                    uid={follow.ownerId}
+                    src={follow.targetImage}
+                    name={follow.targetName}
+                    size="md"
+                  />
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-blue-400 truncate transition-colors">
+                      {follow.targetName}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 inline-flex items-center gap-1">
+                      {follow.targetType === 'store' ? (
+                        <>
+                          <StoreIcon className="w-3 h-3 shrink-0" />
+                          <span>Campus Store</span>
+                        </>
+                      ) : (
+                        <>
+                          <UserIcon className="w-3 h-3 shrink-0" />
+                          <span>Campus Seller</span>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                </Link>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void handleUnfollow(follow)}
+                  className="shrink-0 whitespace-nowrap"
+                >
+                  <UserMinus className="w-3.5 h-3.5" />
+                  <span>{busy ? '...' : 'Unfollow'}</span>
+                </Button>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
