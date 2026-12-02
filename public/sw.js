@@ -1,15 +1,16 @@
-const CACHE_NAME = 'epemarketplug-static-v8';
-const IMAGE_CACHE_NAME = 'epemarketplug-images-v4';
+const CACHE_NAME = 'epemarketplug-static-v9';
+const IMAGE_CACHE_NAME = 'epemarketplug-images-v5';
 const MAX_IMAGE_CACHE_ENTRIES = 500;
 
 const APP_SHELL_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json',
-  '/lasued.png',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png',
-  '/apple-touch-icon.png',
+  '/manifest.json?v=2',
+  '/lasued.png?v=2',
+  '/pwa-192x192.png?v=2',
+  '/pwa-512x512.png?v=2',
+  '/pwa-maskable-512x512.png?v=2',
+  '/apple-touch-icon.png?v=2',
 ];
 
 function isCacheableImageRequest(request, url) {

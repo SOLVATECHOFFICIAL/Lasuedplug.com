@@ -15,42 +15,42 @@
       "name": "Marketplace",
       "short_name": "Market",
       "url": "/marketplace",
-      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/pwa-192x192.png?v=2", "sizes": "192x192" }]
     },
     {
       "name": "Services & Stores",
       "short_name": "Services",
       "url": "/services",
-      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/pwa-192x192.png?v=2", "sizes": "192x192" }]
     },
     {
       "name": "Epe Housing",
       "short_name": "Housing",
       "url": "/accommodation",
-      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/pwa-192x192.png?v=2", "sizes": "192x192" }]
     },
     {
       "name": "Epe Delivery",
       "short_name": "Delivery",
       "url": "/delivery",
-      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/pwa-192x192.png?v=2", "sizes": "192x192" }]
     }
   ],
   "icons": [
     {
-      "src": "/pwa-192x192.png",
+      "src": "/pwa-192x192.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-512x512.png",
+      "src": "/pwa-512x512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-maskable-512x512.png",
+      "src": "/pwa-maskable-512x512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

@@ -1,4 +1,4 @@
-export const LOGO_URL = "/lasued.png";
+export const LOGO_URL = "/lasued.png?v=2";
 export const SITE_NAME = "Epe Market Plug";
 export const SITE_ALT_NAME = "Epe Marketplace";
 export const SITE_DOMAIN = "epemarketplace.com";

@@ -32,7 +32,7 @@ export function InstallPWA() {
     >
       <div className="flex items-start gap-3">
         <img
-          src="/pwa-192x192.png"
+          src="/pwa-192x192.png?v=2"
           alt="Epe Market Plug"
           loading="lazy"
           decoding="async"

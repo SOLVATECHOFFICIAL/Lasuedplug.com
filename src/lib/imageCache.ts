@@ -1,7 +1,7 @@
 import { resolveListingImageUrl } from './seedAssets';
 
 const MAX_WARMED_IMAGE_URLS = 1000;
-const IMAGE_RUNTIME_CACHE = 'epemarketplug-images-v4';
+const IMAGE_RUNTIME_CACHE = 'epemarketplug-images-v5';
 
 const warmedImageUrls = new Set<string>();
 const inflightImageWarmups = new Map<string, Promise<void>>();
