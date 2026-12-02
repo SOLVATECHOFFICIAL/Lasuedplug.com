@@ -60,18 +60,28 @@ test('parseCategorySuggestion respects product vs service category lists', () =>
   assert.equal(parseCategorySuggestion('invalid_format'), null);
 });
 
-test('suggestCategory falls back cleanly to matching adType default category when API key is missing', async () => {
+test('suggestCategory classifies known items and services locally and falls back cleanly on unknown text', async () => {
   const itemResult = await suggestCategory('HP Laptop', 'Core i5 8GB RAM', 'item');
-  assert.deepEqual(itemResult.suggestion, DEFAULT_CATEGORY_SUGGESTION);
-  assert.equal(itemResult.isFallback, true);
+  assert.deepEqual(itemResult.suggestion, {
+    categoryId: 'electronics',
+    subcategory: 'Laptops & Computers',
+  });
+  assert.equal(itemResult.isFallback, false);
 
   const serviceResult = await suggestCategory(
     'Hair Braiding',
     'Neat knotless braids on campus',
     'service'
   );
-  assert.deepEqual(serviceResult.suggestion, getDefaultCategorySuggestion('service'));
-  assert.equal(serviceResult.isFallback, true);
+  assert.deepEqual(serviceResult.suggestion, {
+    categoryId: 'beauty',
+    subcategory: 'Hair Styling',
+  });
+  assert.equal(serviceResult.isFallback, false);
+
+  const unknownResult = await suggestCategory('zzzzqxj', 'xyzwqp', 'item');
+  assert.deepEqual(unknownResult.suggestion, DEFAULT_CATEGORY_SUGGESTION);
+  assert.equal(unknownResult.isFallback, true);
 });
 
 test('category localStorage caching stores and reads ai_cat_<title> suggestions cleanly', async () => {

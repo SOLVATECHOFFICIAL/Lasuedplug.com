@@ -5,6 +5,7 @@ import {
   RoommateRequestType,
 } from '../types';
 import { matchesSchoolFilter, matchesUserSchool } from './academicData';
+import { getSemanticSearchKeywords, scoreListingSimilarity } from './aiSearchService';
 import { formatNigerianWhatsAppDigits } from './marketplaceHelpers';
 
 export const ACCOMMODATION_TYPE_OPTIONS: ReadonlyArray<{
@@ -199,21 +200,31 @@ export function filterAccommodations(
 
   const trimmedQuery = filters.locationQuery?.trim().toLowerCase() || '';
   if (trimmedQuery) {
-    result = result.filter((item) => {
+    const semanticKeywords = getSemanticSearchKeywords(trimmedQuery, 6);
+    const scored: Array<{ item: Accommodation; score: number }> = [];
+    for (const item of result) {
       // Deliberately NEVER searches `exactAddress` on public listings
-      const publicLoc = getAccommodationPublicLocation(item).toLowerCase();
-      const title = (item.title || '').toLowerCase();
-      const desc = (item.description || '').toLowerCase();
+      const publicLoc = getAccommodationPublicLocation(item);
       const amenities = Array.isArray(item.amenities)
-        ? item.amenities.join(' ').toLowerCase()
+        ? item.amenities.join(' ')
         : '';
-      return (
-        publicLoc.includes(trimmedQuery) ||
-        title.includes(trimmedQuery) ||
-        desc.includes(trimmedQuery) ||
-        amenities.includes(trimmedQuery)
+      const score = scoreListingSimilarity(
+        trimmedQuery,
+        {
+          title: item.title,
+          subtitle: getAccommodationTypeLabel(item.type),
+          description: item.description,
+          location: publicLoc,
+          extra: amenities,
+        },
+        semanticKeywords
       );
-    });
+      if (score > 0) {
+        scored.push({ item, score });
+      }
+    }
+    scored.sort((a, b) => b.score - a.score);
+    result = scored.map((entry) => entry.item);
   }
 
   if (filters.schoolFilter?.trim() && filters.schoolFilter !== 'all') {
@@ -257,18 +268,26 @@ export function filterRoommateRequests(
 
   const trimmed = searchQuery.trim().toLowerCase();
   if (trimmed) {
-    result = result.filter((item) => {
-      const haystack = [
-        item.title,
-        item.generalLocation,
-        item.preferences,
-        item.description,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(trimmed);
-    });
+    const semanticKeywords = getSemanticSearchKeywords(trimmed, 6);
+    const scored: Array<{ item: RoommateRequest; score: number }> = [];
+    for (const item of result) {
+      const score = scoreListingSimilarity(
+        trimmed,
+        {
+          title: item.title,
+          subtitle: getRoommateTypeLabel(item.type),
+          description: item.description,
+          location: item.generalLocation,
+          extra: item.preferences,
+        },
+        semanticKeywords
+      );
+      if (score > 0) {
+        scored.push({ item, score });
+      }
+    }
+    scored.sort((a, b) => b.score - a.score);
+    result = scored.map((entry) => entry.item);
   }
 
   if (options?.schoolFilter?.trim() && options.schoolFilter !== 'all') {

@@ -1,5 +1,6 @@
 import { Product, Service, Store } from '../types';
 import { matchesSchoolFilter, matchesUserSchool } from './academicData';
+import { getSemanticSearchKeywords, scoreListingSimilarity } from './aiSearchService';
 import { getCategoryName, SERVICE_CATEGORIES } from './categories';
 import { getTimestampMillis } from './homeHelpers';
 
@@ -68,8 +69,11 @@ export function buildMixedServicesAndStoresFeed(params: {
 }): MixedServiceFeedEntry[] {
   const category = (params.selectedCategory || '').trim();
   const queryText = (params.searchQuery || '').trim().toLowerCase();
+  const semanticKeywords = queryText
+    ? getSemanticSearchKeywords(queryText, 6)
+    : [];
 
-  const entries: MixedServiceFeedEntry[] = [];
+  const entries: Array<{ entry: MixedServiceFeedEntry; score: number }> = [];
   const seenProductIds = new Set<string>();
 
   if (category !== 'stores') {
@@ -84,30 +88,34 @@ export function buildMixedServicesAndStoresFeed(params: {
           ''
         ).trim() || undefined;
 
+      let score = 0;
       if (queryText) {
-        const haystack = [
-          item.title,
-          item.description,
-          getCategoryName(item.categoryId),
-          item.subcategory,
-          item.locationName,
-          item.shopName,
-          item.storeName,
-          item.sellerSnapshot?.fullName,
-          sellerSchool,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(queryText)) continue;
+        score = scoreListingSimilarity(
+          queryText,
+          {
+            title: item.title,
+            subtitle: item.subcategory,
+            category: getCategoryName(item.categoryId),
+            description: item.description,
+            location: [item.locationName, sellerSchool].filter(Boolean).join(' '),
+            extra: [item.shopName, item.storeName, item.sellerSnapshot?.fullName]
+              .filter(Boolean)
+              .join(' '),
+          },
+          semanticKeywords
+        );
+        if (score <= 0) continue;
       }
 
       entries.push({
-        kind: 'product_service',
-        id: item.id || `${item.sellerId}-${item.title}`,
-        createdAtMs: getTimestampMillis(item.createdAt),
-        sellerSchool,
-        product: item,
+        score,
+        entry: {
+          kind: 'product_service',
+          id: item.id || `${item.sellerId}-${item.title}`,
+          createdAtMs: getTimestampMillis(item.createdAt),
+          sellerSchool,
+          product: item,
+        },
       });
     }
 
@@ -122,29 +130,34 @@ export function buildMixedServicesAndStoresFeed(params: {
           ''
         ).trim() || undefined;
 
+      let score = 0;
       if (queryText) {
-        const haystack = [
-          item.title,
-          item.description,
-          getCategoryName(item.categoryId),
-          item.subcategory,
-          item.locationName,
-          item.shopName,
-          item.sellerSnapshot?.fullName,
-          sellerSchool,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(queryText)) continue;
+        score = scoreListingSimilarity(
+          queryText,
+          {
+            title: item.title,
+            subtitle: item.subcategory,
+            category: getCategoryName(item.categoryId),
+            description: item.description,
+            location: [item.locationName, sellerSchool].filter(Boolean).join(' '),
+            extra: [item.shopName, item.sellerSnapshot?.fullName]
+              .filter(Boolean)
+              .join(' '),
+          },
+          semanticKeywords
+        );
+        if (score <= 0) continue;
       }
 
       entries.push({
-        kind: 'legacy_service',
-        id: item.id || `${item.providerId}-${item.title}`,
-        createdAtMs: getTimestampMillis(item.createdAt),
-        sellerSchool,
-        service: item,
+        score,
+        entry: {
+          kind: 'legacy_service',
+          id: item.id || `${item.providerId}-${item.title}`,
+          createdAtMs: getTimestampMillis(item.createdAt),
+          sellerSchool,
+          service: item,
+        },
       });
     }
   }
@@ -159,46 +172,59 @@ export function buildMixedServicesAndStoresFeed(params: {
         ''
       ).trim() || undefined;
 
+    let score = 0;
     if (queryText) {
-      const haystack = [
-        store.name,
-        store.description,
-        store.category,
-        store.subcategory,
-        store.locationName,
-        store.openingHours,
-        store.ownerSnapshot?.fullName,
-        sellerSchool,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-      if (!haystack.includes(queryText)) continue;
+      score = scoreListingSimilarity(
+        queryText,
+        {
+          title: store.name,
+          subtitle: store.subcategory,
+          category: store.category,
+          description: store.description,
+          location: [store.locationName, sellerSchool].filter(Boolean).join(' '),
+          extra: [store.openingHours, store.ownerSnapshot?.fullName]
+            .filter(Boolean)
+            .join(' '),
+        },
+        semanticKeywords
+      );
+      if (score <= 0) continue;
     }
 
     entries.push({
-      kind: 'store',
-      id: store.id || `${store.ownerId}-${store.name}`,
-      createdAtMs: getTimestampMillis(store.createdAt),
-      sellerSchool,
-      store,
+      score,
+      entry: {
+        kind: 'store',
+        id: store.id || `${store.ownerId}-${store.name}`,
+        createdAtMs: getTimestampMillis(store.createdAt),
+        sellerSchool,
+        store,
+      },
     });
   }
 
   const activeSchoolFilter = (params.schoolFilter || '').trim();
   const filteredEntries =
     activeSchoolFilter && activeSchoolFilter.toLowerCase() !== 'all'
-      ? entries.filter((entry) =>
-          matchesSchoolFilter(entry.sellerSchool, activeSchoolFilter)
+      ? entries.filter((item) =>
+          matchesSchoolFilter(item.entry.sellerSchool, activeSchoolFilter)
         )
       : entries;
 
-  filteredEntries.sort((a, b) => b.createdAtMs - a.createdAtMs);
+  filteredEntries.sort((a, b) => {
+    if (queryText) {
+      const scoreDiff = b.score - a.score;
+      if (Math.abs(scoreDiff) > 0.01) return scoreDiff;
+    }
+    return b.entry.createdAtMs - a.entry.createdAtMs;
+  });
+
+  const sortedEntries = filteredEntries.map((item) => item.entry);
 
   if (params.sortByMySchool && params.userSchool?.trim()) {
     const matching: MixedServiceFeedEntry[] = [];
     const others: MixedServiceFeedEntry[] = [];
-    for (const entry of filteredEntries) {
+    for (const entry of sortedEntries) {
       if (matchesUserSchool(entry.sellerSchool, params.userSchool)) {
         matching.push(entry);
       } else {
@@ -208,5 +234,5 @@ export function buildMixedServicesAndStoresFeed(params: {
     return [...matching, ...others];
   }
 
-  return filteredEntries;
+  return sortedEntries;
 }

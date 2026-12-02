@@ -1,4 +1,3 @@
-import { createGroqChatCompletion } from './groqService';
 import { Product } from '../types';
 import { getCategoryName } from './categories';
 import { getTimestampMillis } from './homeHelpers';
@@ -31,6 +30,15 @@ export interface SmartSearchMatchResult {
   usedRelatedFallback: boolean;
 }
 
+export interface SimilarityFields {
+  title?: string;
+  subtitle?: string;
+  category?: string;
+  description?: string;
+  location?: string;
+  extra?: string;
+}
+
 const STOPWORDS = new Set([
   'the',
   'and',
@@ -48,6 +56,9 @@ const STOPWORDS = new Set([
   'find',
   'best',
   'good',
+  'nice',
+  'cheap',
+  'affordable',
   'where',
   'what',
   'when',
@@ -67,6 +78,8 @@ const STOPWORDS = new Set([
   'campus',
   'lasued',
   'lasu',
+  'yabatech',
+  'augustine',
   'epe',
   'here',
   'near',
@@ -75,6 +88,73 @@ const STOPWORDS = new Set([
   'any',
   'all',
 ]);
+
+/**
+ * Curated campus marketplace concept groups so related searches immediately
+ * find meaningful items even without external LLM APIs.
+ */
+const SEMANTIC_CONCEPT_GROUPS: readonly (readonly string[])[] = [
+  ['bread', 'butter', 'akara', 'egg', 'jam', 'tea', 'sardine', 'sandwich', 'breakfast'],
+  ['butter', 'margarine', 'bread', 'spread', 'peanut butter', 'mayo'],
+  ['rice', 'jollof', 'fried rice', 'ofada', 'stew', 'beans', 'plantain', 'dodo', 'chicken', 'cooked meals'],
+  ['indomie', 'noodles', 'spaghetti', 'macaroni', 'egg', 'fast food'],
+  ['snack', 'snacks', 'small chops', 'buns', 'meatpie', 'puff', 'chin chin', 'shawarma', 'pastry'],
+  ['food', 'meal', 'eat', 'hungry', 'lunch', 'dinner', 'cooked meals', 'raw foodstuff'],
+  ['drink', 'drinks', 'beverage', 'smoothie', 'zobo', 'juice', 'water', 'pure water', 'soda'],
+  ['garri', 'yam', 'plantain', 'beans', 'oil', 'tomato', 'raw foodstuff', 'groceries'],
+  ['phone', 'iphone', 'android', 'samsung', 'tecno', 'infinix', 'redmi', 'xiaomi', 'smartphone', 'tablet'],
+  ['laptop', 'computer', 'pc', 'macbook', 'hp', 'dell', 'lenovo', 'asus', 'acer', 'notebook'],
+  ['charger', 'cord', 'cable', 'adapter', 'type c', 'lightning', 'usb', 'earpods', 'airpods', 'earpiece'],
+  ['power', 'powerbank', 'power bank', 'oraimo', 'battery', 'solar', 'inverter', 'rechargeable', 'lamp', 'nepa'],
+  ['speaker', 'bluetooth', 'headphone', 'headset', 'earpiece', 'airpods', 'earpods', 'audio'],
+  ['game', 'ps4', 'ps5', 'xbox', 'console', 'controller', 'pad', 'fifa', 'gaming'],
+  ['shoe', 'shoes', 'sneakers', 'footwear', 'nike', 'adidas', 'crocs', 'slides', 'palm', 'sandals', 'boots', 'loafers'],
+  ['cloth', 'clothes', 'shirt', 'top', 'hoodie', 'polo', 'tshirt', 'jean', 'trouser', 'gown', 'okrika', 'thrift', 'wear'],
+  ['native', 'ankara', 'senator', 'agbada', 'corporate', 'suit', 'wear', 'tailoring'],
+  ['bag', 'backpack', 'school bag', 'laptop bag', 'handbag', 'tote', 'purse', 'luggage'],
+  ['watch', 'wristwatch', 'smartwatch', 'jewelry', 'necklace', 'bracelet', 'ring', 'glasses'],
+  ['bed', 'mattress', 'foam', 'pillow', 'bedsheet', 'duvet', 'blanket', 'bedding', 'bedframe'],
+  ['cook', 'cooking', 'gas', 'cylinder', 'burner', 'camp gas', 'kettle', 'electric kettle', 'pot', 'blender', 'hotplate', 'plate', 'utensils'],
+  ['fan', 'standing fan', 'rechargeable fan', 'ox', 'binatone', 'cooler', 'furniture', 'chair', 'table', 'mirror'],
+  ['book', 'textbook', 'handout', 'past question', 'past questions', 'pq', 'notebook', 'jotter', 'novel', 'stationery', 'calculator'],
+  ['repair', 'repairs', 'fix', 'screen', 'cracked', 'battery', 'flashing', 'unlocking', 'technician'],
+  ['hair', 'braids', 'knotless', 'wigs', 'wig', 'salon', 'hair styling', 'locs', 'weaving', 'attachment'],
+  ['barber', 'barbing', 'haircut', 'fade', 'clipper', 'beard', 'grooming'],
+  ['makeup', 'gele', 'nails', 'pedicure', 'manicure', 'lashes', 'beauty'],
+  ['print', 'printing', 'photocopy', 'lamination', 'binding', 'typing', 'cyber', 'project', 'formatting'],
+  ['design', 'graphic', 'flyer', 'logo', 'poster', 'web', 'website', 'ui', 'photography', 'photo', 'video'],
+  ['laundry', 'wash', 'washing', 'iron', 'ironing', 'dry clean', 'starch'],
+  ['pos', 'cash', 'withdrawal', 'transfer', 'vtu', 'data', 'airtime', 'mtn', 'airtel', 'glo'],
+  ['delivery', 'dispatch', 'errand', 'rider', 'pickup', 'keke', 'bike', 'car hire', 'transport'],
+  ['tutor', 'tutoring', 'lesson', 'assignment', 'project help', 'coaching', 'skill'],
+  ['hostel', 'room', 'selfcon', 'self-contain', 'self contain', 'single room', 'flat', 'apartment', 'lodge', 'bedspace', 'house', 'rent'],
+  ['roommate', 'bunkie', 'flatmate', 'shared room', 'co-tenant'],
+];
+
+const SEMANTIC_LOOKUP: Map<string, string[]> = (() => {
+  const map = new Map<string, Set<string>>();
+  for (const group of SEMANTIC_CONCEPT_GROUPS) {
+    for (const term of group) {
+      const normalized = term.toLowerCase();
+      let bucket = map.get(normalized);
+      if (!bucket) {
+        bucket = new Set<string>();
+        map.set(normalized, bucket);
+      }
+      for (const peer of group) {
+        const peerNorm = peer.toLowerCase();
+        if (peerNorm !== normalized) {
+          bucket.add(peerNorm);
+        }
+      }
+    }
+  }
+  const result = new Map<string, string[]>();
+  for (const [k, set] of map.entries()) {
+    result.set(k, Array.from(set));
+  }
+  return result;
+})();
 
 const AI_SEARCH_STORAGE_PREFIX = 'ai_search_';
 
@@ -221,7 +301,7 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function tokenizeWords(text: string): string[] {
+export function tokenizeWords(text: string): string[] {
   if (!text) return [];
   return text
     .toLowerCase()
@@ -236,24 +316,65 @@ export function editDistance(a: string, b: string): number {
   if (n === 0) return m;
   if (Math.abs(m - n) > 3) return Math.abs(m - n);
 
-  const prev = new Array<number>(n + 1);
-  const curr = new Array<number>(n + 1);
-  for (let j = 0; j <= n; j += 1) prev[j] = j;
+  const dp: number[][] = Array.from({ length: m + 1 }, () =>
+    new Array<number>(n + 1).fill(0)
+  );
+  for (let i = 0; i <= m; i += 1) dp[i][0] = i;
+  for (let j = 0; j <= n; j += 1) dp[0][j] = j;
 
   for (let i = 1; i <= m; i += 1) {
-    curr[0] = i;
     for (let j = 1; j <= n; j += 1) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      curr[j] = Math.min(
-        prev[j] + 1,
-        curr[j - 1] + 1,
-        prev[j - 1] + cost
+      let val = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
       );
+      if (
+        i > 1 &&
+        j > 1 &&
+        a[i - 1] === b[j - 2] &&
+        a[i - 2] === b[j - 1]
+      ) {
+        val = Math.min(val, dp[i - 2][j - 2] + 1);
+      }
+      dp[i][j] = val;
     }
-    for (let j = 0; j <= n; j += 1) prev[j] = curr[j];
   }
 
-  return prev[n];
+  return dp[m][n];
+}
+
+/**
+ * Computes Sorensen-Dice bigram similarity in [0, 1] between two strings.
+ * Useful for ranking listings whose name looks similar to what the user typed.
+ */
+export function diceSimilarity(a: string, b: string): number {
+  const s1 = a.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const s2 = b.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  if (!s1 || !s2) return 0;
+  if (s1 === s2) return 1;
+  if (s1.length < 2 || s2.length < 2) {
+    return s1 === s2 ? 1 : 0;
+  }
+
+  const bigrams1 = new Map<string, number>();
+  for (let i = 0; i < s1.length - 1; i += 1) {
+    const bg = s1.slice(i, i + 2);
+    bigrams1.set(bg, (bigrams1.get(bg) || 0) + 1);
+  }
+
+  let matches = 0;
+  for (let i = 0; i < s2.length - 1; i += 1) {
+    const bg = s2.slice(i, i + 2);
+    const count = bigrams1.get(bg) || 0;
+    if (count > 0) {
+      matches += 1;
+      bigrams1.set(bg, count - 1);
+    }
+  }
+
+  return (2 * matches) / (s1.length - 1 + (s2.length - 1));
 }
 
 function matchesTermOrFuzzy(text: string, term: string): 'exact' | 'fuzzy' | null {
@@ -291,7 +412,15 @@ function matchesTermOrFuzzy(text: string, term: string): 'exact' | 'fuzzy' | nul
       }
       if (Math.abs(word.length - normalizedTerm.length) <= maxAllowedEdits) {
         const dist = editDistance(word, normalizedTerm);
-        if (dist <= maxAllowedEdits) {
+        if (dist <= 1) {
+          return 'fuzzy';
+        }
+        if (
+          dist === 2 &&
+          normalizedTerm.length >= 6 &&
+          word[0] === normalizedTerm[0] &&
+          diceSimilarity(word, normalizedTerm) >= 0.55
+        ) {
           return 'fuzzy';
         }
       }
@@ -299,6 +428,197 @@ function matchesTermOrFuzzy(text: string, term: string): 'exact' | 'fuzzy' | nul
   }
 
   return null;
+}
+
+/**
+ * Generates meaningful campus-relevant semantic keywords for any search query
+ * locally (zero external API dependency).
+ */
+export function getSemanticSearchKeywords(query: string, limit = 8): string[] {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return [];
+
+  const collected = new Set<string>();
+  const addFromLookup = (term: string) => {
+    const peers = SEMANTIC_LOOKUP.get(term);
+    if (peers) {
+      for (const p of peers) {
+        if (p !== normalized && !normalized.includes(p)) {
+          collected.add(p);
+        }
+      }
+    }
+  };
+
+  addFromLookup(normalized);
+
+  const tokens = tokenizeWords(normalized).filter(
+    (t) => t.length >= 2 && !STOPWORDS.has(t)
+  );
+
+  for (const token of tokens) {
+    addFromLookup(token);
+
+    // Check basic singular/plural variations (e.g., laptops -> laptop, shoes -> shoe)
+    if (token.endsWith('s') && token.length >= 4) {
+      addFromLookup(token.slice(0, -1));
+    } else if (token.length >= 3) {
+      addFromLookup(`${token}s`);
+    }
+
+    // Check tight typo matches against semantic dictionary keys (single edit/transposition, or high-similarity length>=6)
+    if (token.length >= 4) {
+      const maxEdits = token.length >= 6 ? 2 : 1;
+      for (const dictKey of SEMANTIC_LOOKUP.keys()) {
+        if (dictKey.includes(' ')) continue;
+        if (Math.abs(dictKey.length - token.length) <= maxEdits) {
+          const dist = editDistance(token, dictKey);
+          if (
+            dist <= 1 ||
+            (dist === 2 &&
+              token.length >= 6 &&
+              dictKey[0] === token[0] &&
+              diceSimilarity(token, dictKey) >= 0.58)
+          ) {
+            collected.add(dictKey);
+            addFromLookup(dictKey);
+          }
+        }
+      }
+    }
+  }
+
+  return Array.from(collected).slice(0, limit);
+}
+
+/**
+ * Reads all text fields of an item (title, subtitle, category, description,
+ * location, extra) and computes a numeric relevance + name-similarity score.
+ * Returns 0 when there is no meaningful match.
+ */
+export function scoreListingSimilarity(
+  query: string,
+  fields: SimilarityFields,
+  expandedKeywords: readonly string[] = []
+): number {
+  const normalizedQuery = query.trim().toLowerCase();
+  const keywords = expandedKeywords
+    .map((kw) => kw.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (!normalizedQuery && keywords.length === 0) {
+    return 0;
+  }
+
+  const title = (fields.title || '').toLowerCase();
+  const subtitle = (fields.subtitle || '').toLowerCase();
+  const category = (fields.category || '').toLowerCase();
+  const description = (fields.description || '').toLowerCase();
+  const location = (fields.location || '').toLowerCase();
+  const extra = (fields.extra || '').toLowerCase();
+
+  let score = 0;
+
+  if (normalizedQuery) {
+    if (title === normalizedQuery) {
+      score += 32;
+    } else if (title.startsWith(normalizedQuery)) {
+      score += 22;
+    } else if (title.includes(normalizedQuery)) {
+      score += 14;
+    } else if (subtitle.includes(normalizedQuery) || category.includes(normalizedQuery)) {
+      score += 7;
+    } else if (
+      description.includes(normalizedQuery) ||
+      location.includes(normalizedQuery) ||
+      extra.includes(normalizedQuery)
+    ) {
+      score += 4.5;
+    }
+
+    const tokens = tokenizeWords(normalizedQuery).filter(
+      (t) => t.length >= 2 && !STOPWORDS.has(t)
+    );
+    const effectiveTokens =
+      tokens.length > 0 ? tokens : tokenizeWords(normalizedQuery);
+
+    let matchedTokenCount = 0;
+
+    for (const token of effectiveTokens) {
+      let tokenMatched = false;
+
+      const titleHit = matchesTermOrFuzzy(title, token);
+      if (titleHit === 'exact') {
+        score += 6;
+        tokenMatched = true;
+      } else if (titleHit === 'fuzzy') {
+        score += 3.5;
+        tokenMatched = true;
+      }
+
+      const subHit =
+        matchesTermOrFuzzy(subtitle, token) || matchesTermOrFuzzy(category, token);
+      if (subHit === 'exact') {
+        score += 2.8;
+        tokenMatched = true;
+      } else if (subHit === 'fuzzy') {
+        score += 1.6;
+        tokenMatched = true;
+      }
+
+      const bodyHit =
+        matchesTermOrFuzzy(description, token) ||
+        matchesTermOrFuzzy(location, token) ||
+        matchesTermOrFuzzy(extra, token);
+      if (bodyHit === 'exact') {
+        score += 1.8;
+        tokenMatched = true;
+      } else if (bodyHit === 'fuzzy') {
+        score += 1;
+        tokenMatched = true;
+      }
+
+      if (tokenMatched) {
+        matchedTokenCount += 1;
+      }
+    }
+
+    // Bonus when all meaningful query words appear together in the item
+    if (effectiveTokens.length > 1 && matchedTokenCount === effectiveTokens.length) {
+      score += 5;
+    }
+
+    // Boost by character-level name similarity when there is already a signal
+    // or strong near-exact title similarity (e.g. minor spelling variants)
+    const nameSim = diceSimilarity(normalizedQuery, title);
+    if (score > 0) {
+      score += nameSim * 4;
+    } else if (nameSim >= 0.58) {
+      score += nameSim * 5;
+    }
+  }
+
+  for (const kw of keywords) {
+    const titleHit = matchesTermOrFuzzy(title, kw);
+    if (titleHit === 'exact') {
+      score += 5.5;
+    } else if (titleHit === 'fuzzy') {
+      score += 3;
+    } else if (
+      matchesTermOrFuzzy(subtitle, kw) ||
+      matchesTermOrFuzzy(category, kw)
+    ) {
+      score += 2.8;
+    } else if (
+      matchesTermOrFuzzy(description, kw) ||
+      matchesTermOrFuzzy(location, kw) ||
+      matchesTermOrFuzzy(extra, kw)
+    ) {
+      score += 1.8;
+    }
+  }
+
+  return Number(score.toFixed(3));
 }
 
 export function matchProductsBySearchKeywords(
@@ -342,82 +662,64 @@ export function matchProductsBySearchKeywords(
       continue;
     }
 
-    const title = (product.title || '').toLowerCase();
-    const subcategory = (product.subcategory || '').toLowerCase();
-    const categoryName = (
+    const title = product.title || '';
+    const subcategory = product.subcategory || '';
+    const categoryName =
       getCategoryName(product.categoryId) ||
       product.categoryName ||
       product.categoryId ||
-      ''
-    ).toLowerCase();
-    const description = (product.description || '').toLowerCase();
-    const location = (
+      '';
+    const description = product.description || '';
+    const location =
       product.locationName ||
       product.landmark ||
       product.location ||
       product.storeName ||
       product.shopName ||
-      ''
-    ).toLowerCase();
+      '';
     const imageHint = extractImageHint(product.images);
 
     let score = 0;
 
     if (product.id && matchedIdRank.has(product.id)) {
       const rank = matchedIdRank.get(product.id) ?? 99;
-      score += Math.max(12, 30 - rank);
+      score += Math.max(8, 18 - rank);
     }
 
     const queriesToCheck = Array.from(
       new Set([normalizedQuery, correctedQuery].filter(Boolean))
     );
 
-    for (const q of queriesToCheck) {
-      if (title.includes(q)) score += 12;
-      else if (subcategory.includes(q) || categoryName.includes(q)) score += 6;
-      else if (description.includes(q) || location.includes(q) || imageHint.includes(q)) {
-        score += 4;
-      }
-
-      const tokens = tokenizeWords(q).filter(
-        (t) => t.length >= 3 && !STOPWORDS.has(t)
+    for (let i = 0; i < queriesToCheck.length; i += 1) {
+      const q = queriesToCheck[i];
+      const simScore = scoreListingSimilarity(
+        q,
+        {
+          title,
+          subtitle: subcategory,
+          category: categoryName,
+          description,
+          location,
+          extra: imageHint,
+        },
+        i === 0 ? normalizedKeywords : []
       );
-      for (const token of tokens) {
-        const titleHit = matchesTermOrFuzzy(title, token);
-        if (titleHit === 'exact') score += 5;
-        else if (titleHit === 'fuzzy') score += 3;
-
-        const subHit =
-          matchesTermOrFuzzy(subcategory, token) ||
-          matchesTermOrFuzzy(categoryName, token);
-        if (subHit === 'exact') score += 2.5;
-        else if (subHit === 'fuzzy') score += 1.5;
-
-        const bodyHit =
-          matchesTermOrFuzzy(description, token) ||
-          matchesTermOrFuzzy(location, token) ||
-          matchesTermOrFuzzy(imageHint, token);
-        if (bodyHit === 'exact') score += 1.5;
-        else if (bodyHit === 'fuzzy') score += 1;
-      }
+      score += i === 0 ? simScore : simScore * 0.8;
     }
 
-    for (const kw of normalizedKeywords) {
-      const titleHit = matchesTermOrFuzzy(title, kw);
-      if (titleHit === 'exact') score += 6;
-      else if (titleHit === 'fuzzy') score += 3.5;
-      else if (
-        matchesTermOrFuzzy(subcategory, kw) ||
-        matchesTermOrFuzzy(categoryName, kw)
-      ) {
-        score += 3;
-      } else if (
-        matchesTermOrFuzzy(description, kw) ||
-        matchesTermOrFuzzy(location, kw) ||
-        matchesTermOrFuzzy(imageHint, kw)
-      ) {
-        score += 2;
-      }
+    if (queriesToCheck.length === 0 && normalizedKeywords.length > 0) {
+      score += scoreListingSimilarity(
+        '',
+        {
+          title,
+          subtitle: subcategory,
+          category: categoryName,
+          description,
+          location,
+          extra: imageHint,
+        },
+        normalizedKeywords
+      );
     }
 
     if (score > 0) {
@@ -447,10 +749,15 @@ export function findBestAndRelatedProducts(
       p.categoryId !== 'accommodation'
   );
 
+  const semanticKeywords =
+    aiResult?.keywords && aiResult.keywords.length > 0
+      ? aiResult.keywords
+      : getSemanticSearchKeywords(originalQuery);
+
   const directMatches = matchProductsBySearchKeywords(
     activeApproved,
     originalQuery,
-    aiResult?.keywords || [],
+    semanticKeywords,
     {
       matchedIds: aiResult?.matchedIds,
       relatedIds: aiResult?.relatedIds,
@@ -499,7 +806,16 @@ export function findBestAndRelatedProducts(
     }
   }
 
+  // Sort remaining fallback candidates by subtle character similarity to the query first, then popularity
+  const normalizedQuery = originalQuery.trim().toLowerCase();
   const remaining = [...activeApproved].sort((a, b) => {
+    if (normalizedQuery) {
+      const simA = diceSimilarity(normalizedQuery, a.title || '');
+      const simB = diceSimilarity(normalizedQuery, b.title || '');
+      if (Math.abs(simB - simA) > 0.08) {
+        return simB - simA;
+      }
+    }
     const contactDiff = (b.contactCount || 0) - (a.contactCount || 0);
     if (contactDiff !== 0) return contactDiff;
     const viewDiff = (b.viewCount || 0) - (a.viewCount || 0);
@@ -590,18 +906,16 @@ export function parseStructuredSearchPayload(
       )
     : [];
 
-  const relatedIds = Array.isArray(parsed.relatedIds)
-    ? Array.from(
-        new Set(
-          parsed.relatedIds.filter(
-            (id): id is string =>
-              typeof id === 'string' &&
-              validCatalogIds.has(id) &&
-              !matchedIds.includes(id)
-          )
-        )
+  const relatedIds = Array.from(
+    new Set(
+      (Array.isArray(parsed.relatedIds) ? parsed.relatedIds : []).filter(
+        (id): id is string =>
+          typeof id === 'string' &&
+          validCatalogIds.has(id) &&
+          !matchedIds.includes(id)
       )
-    : [];
+    )
+  );
 
   const correctedQuery =
     typeof parsed.correctedQuery === 'string' && parsed.correctedQuery.trim()
@@ -680,39 +994,73 @@ export async function parseSafeJsonResponse<T>(
   }
 }
 
-function createLinkedTimeoutSignal(
-  timeoutMs: number,
-  externalSignal?: AbortSignal
-): { signal: AbortSignal; cleanup: () => void } {
-  const controller = new AbortController();
-  const timer = globalThis.setTimeout(() => {
-    controller.abort();
-  }, timeoutMs);
+/**
+ * Corrects misspelled query tokens against the actual vocabulary extracted
+ * from live catalog listings (titles, categories, subcategories).
+ */
+function inferCatalogCorrectedQuery(
+  query: string,
+  catalog: readonly CatalogSummaryItem[]
+): string | undefined {
+  if (catalog.length === 0) return undefined;
 
-  const onExternalAbort = () => {
-    controller.abort();
-  };
-
-  if (externalSignal) {
-    if (externalSignal.aborted) {
-      controller.abort();
-    } else {
-      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  const vocabWeights = new Map<string, number>();
+  const addVocabWords = (text: string | undefined, weight: number) => {
+    if (!text) return;
+    for (const word of tokenizeWords(text)) {
+      if (word.length >= 4 && !STOPWORDS.has(word)) {
+        vocabWeights.set(word, (vocabWeights.get(word) || 0) + weight);
+      }
     }
-  }
-
-  return {
-    signal: controller.signal,
-    cleanup: () => {
-      globalThis.clearTimeout(timer);
-      externalSignal?.removeEventListener('abort', onExternalAbort);
-    },
   };
+
+  for (const item of catalog) {
+    addVocabWords(item.title, 3);
+    addVocabWords(item.category, 1);
+    addVocabWords(item.subcategory, 1);
+  }
+  if (vocabWeights.size === 0) return undefined;
+
+  const queryTokens = tokenizeWords(query);
+  let changed = false;
+  const correctedTokens = queryTokens.map((token) => {
+    if (token.length < 4 || vocabWeights.has(token) || STOPWORDS.has(token)) {
+      return token;
+    }
+    let bestWord = token;
+    let bestDist = token.length >= 6 ? 2 : 1;
+    let bestWeight = -1;
+    for (const [candidate, weight] of vocabWeights.entries()) {
+      if (Math.abs(candidate.length - token.length) > bestDist) continue;
+      const dist = editDistance(token, candidate);
+      const isBetterDist = dist < bestDist;
+      const isSameDistBetterWeight =
+        dist === bestDist &&
+        (weight > bestWeight ||
+          (weight === bestWeight && candidate.length < bestWord.length));
+      if (isBetterDist || isSameDistBetterWeight) {
+        bestDist = dist;
+        bestWeight = weight;
+        bestWord = candidate;
+      }
+    }
+    if (bestWord !== token) {
+      changed = true;
+    }
+    return bestWord;
+  });
+
+  return changed ? correctedTokens.join(' ') : undefined;
 }
 
+/**
+ * Reads the live catalog + campus semantic graph locally to expand the query,
+ * fix spelling against real catalog titles, and rank matched/related listing IDs
+ * by name & content similarity — with zero external API keys required.
+ */
 export async function expandSearchQuery(
   query: string,
-  _catalog: CatalogSummaryItem[] = [],
+  catalog: CatalogSummaryItem[] = [],
   signal?: AbortSignal
 ): Promise<ExpandSearchResult> {
   const trimmed = query.trim().slice(0, 600);
@@ -725,44 +1073,107 @@ export async function expandSearchQuery(
   }
 
   const cachedKeywords = readCachedSearchKeywords(trimmed);
-  if (cachedKeywords) {
+  if (cachedKeywords && catalog.length === 0) {
     return { keywords: cachedKeywords };
   }
 
-  const linked = createLinkedTimeoutSignal(12_000, signal);
+  const semanticKeywords = getSemanticSearchKeywords(trimmed, 8);
+  const correctedQuery = inferCatalogCorrectedQuery(trimmed, catalog);
 
-  try {
-    const prompt = `You are a campus marketplace assistant. The user searches for: '${trimmed}'. Return a comma-separated list of 5 related items. Example: 'bread' -> 'butter, akara, egg, jam, tea'. Return ONLY the list.`;
+  // Combine cached + semantic keywords, preserving order without duplicates
+  const mergedKeywordSet = new Set<string>([
+    ...(cachedKeywords || []),
+    ...semanticKeywords,
+  ]);
 
-    const rawText = await withAbortSignal(
-      createGroqChatCompletion(prompt, {
-        signal: linked.signal,
-        temperature: 0.2,
-        maxTokens: 80,
-      }),
-      linked.signal
-    );
-
-    if (!rawText) {
-      return { keywords: [] };
-    }
-
-    const keywords = parseExpandedKeywords(rawText).slice(0, 5);
+  if (catalog.length === 0) {
+    const keywords = Array.from(mergedKeywordSet).slice(0, 8);
     if (keywords.length > 0) {
       writeCachedSearchKeywords(trimmed, keywords);
     }
-
     return { keywords };
-  } catch (error) {
-    if (
-      signal?.aborted ||
-      (error instanceof DOMException && error.name === 'AbortError')
-    ) {
-      throw new DOMException('Aborted', 'AbortError');
-    }
-    console.error('Groq Error:', error);
-    return { keywords: [] };
-  } finally {
-    linked.cleanup();
   }
+
+  const scoredCatalog: Array<{ item: CatalogSummaryItem; score: number }> = [];
+  const keywordPool = Array.from(mergedKeywordSet);
+
+  for (const item of catalog) {
+    const directScore = scoreListingSimilarity(
+      trimmed,
+      {
+        title: item.title,
+        subtitle: item.subcategory,
+        category: item.category,
+        description: item.description,
+        location: item.location,
+        extra: item.imageHint,
+      },
+      keywordPool
+    );
+
+    const correctedScore = correctedQuery
+      ? scoreListingSimilarity(correctedQuery, {
+          title: item.title,
+          subtitle: item.subcategory,
+          category: item.category,
+          description: item.description,
+          location: item.location,
+          extra: item.imageHint,
+        })
+      : 0;
+
+    const totalScore = Math.max(directScore, correctedScore * 0.9);
+    if (totalScore > 0) {
+      scoredCatalog.push({ item, score: totalScore });
+    }
+  }
+
+  scoredCatalog.sort((a, b) => b.score - a.score);
+
+  const matchedIds = scoredCatalog
+    .filter((entry) => entry.score >= 4)
+    .slice(0, 24)
+    .map((entry) => entry.item.id);
+
+  const relatedIds = scoredCatalog
+    .filter((entry) => !matchedIds.includes(entry.item.id))
+    .slice(0, 10)
+    .map((entry) => entry.item.id);
+
+  // Learn additional co-occurring words from top matched catalog items
+  const learnedWordCounts = new Map<string, number>();
+  for (const entry of scoredCatalog.slice(0, 5)) {
+    const words = tokenizeWords(
+      `${entry.item.title} ${entry.item.subcategory || ''}`
+    );
+    for (const w of words) {
+      if (
+        w.length >= 3 &&
+        !STOPWORDS.has(w) &&
+        !trimmed.toLowerCase().includes(w)
+      ) {
+        learnedWordCounts.set(w, (learnedWordCounts.get(w) || 0) + 1);
+      }
+    }
+  }
+  const learnedKeywords = Array.from(learnedWordCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([word]) => word);
+
+  for (const kw of learnedKeywords) {
+    mergedKeywordSet.add(kw);
+  }
+
+  const finalKeywords = Array.from(mergedKeywordSet).slice(0, 8);
+  if (finalKeywords.length > 0 && !cachedKeywords) {
+    writeCachedSearchKeywords(trimmed, finalKeywords);
+  }
+
+  return {
+    keywords: finalKeywords,
+    matchedIds,
+    relatedIds,
+    correctedQuery,
+  };
 }

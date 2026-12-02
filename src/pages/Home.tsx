@@ -710,6 +710,7 @@ export function Home() {
       priceRange,
     });
     return sortMixedFeedItems(filtered, sortMode, {
+      searchQuery: activeSearch,
       sortByMySchool: effectiveSortByMySchool,
       userSchool,
       sellerSchoolsByUid,

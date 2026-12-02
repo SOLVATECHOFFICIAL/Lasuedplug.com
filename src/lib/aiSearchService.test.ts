@@ -327,3 +327,24 @@ test('parseStructuredSearchPayload & parseStructuredVisualSearchPayload sanitize
   assert.equal(visualPayload.correctedQuery, 'Fresh Butter');
   assert.deepEqual(visualPayload.matchedIds, ['p1']);
 });
+
+test('expandSearchQuery reads live catalog locally without external APIs and ranks exact name matches first', async () => {
+  const catalog = TEST_PRODUCTS.map((p) => ({
+    id: p.id!,
+    title: p.title,
+    category: p.categoryId,
+    subcategory: p.subcategory,
+    description: p.description,
+    location: p.locationName,
+  }));
+
+  const res = await expandSearchQuery('laptpo', catalog);
+  assert.equal(res.correctedQuery, 'laptop');
+  assert.ok(res.matchedIds?.includes('p4'));
+  assert.ok(res.keywords.length > 0);
+
+  const butterRes = await expandSearchQuery('butter', catalog);
+  const smart = findBestAndRelatedProducts(TEST_PRODUCTS, 'butter', butterRes);
+  assert.equal(smart.products[0]?.id, 'p1');
+});
+

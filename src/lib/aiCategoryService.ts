@@ -1,4 +1,3 @@
-import { createGroqChatCompletion } from './groqService';
 import {
   ALL_MARKETPLACE_CATEGORIES,
   getCategoriesForAdType,
@@ -6,6 +5,7 @@ import {
   PRODUCT_CATEGORIES,
 } from './categories';
 import { AdType } from '../types';
+import { editDistance, tokenizeWords } from './aiSearchService';
 
 export interface CategorySuggestion {
   categoryId: string;
@@ -26,6 +26,217 @@ export const DEFAULT_CATEGORY_SUGGESTION: CategorySuggestion = {
 };
 
 const AI_CATEGORY_STORAGE_PREFIX = 'ai_cat_';
+
+/**
+ * Rich Nigerian campus domain knowledge for instant, zero-API-key
+ * category & subcategory classification.
+ */
+const SUBCATEGORY_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
+  // Electronics & Gadgets
+  'Phones & Tablets': [
+    'phone', 'iphone', 'android', 'samsung', 'tecno', 'infinix', 'redmi',
+    'xiaomi', 'itel', 'oppo', 'vivo', 'nokia', 'pixel', 'ipad', 'tablet',
+    'smartphone', 'sim', '64gb', '128gb', '256gb',
+  ],
+  'Laptops & Computers': [
+    'laptop', 'macbook', 'hp', 'dell', 'lenovo', 'asus', 'acer', 'toshiba',
+    'pc', 'desktop', 'computer', 'core i3', 'core i5', 'core i7', 'ryzen',
+    'ram', 'ssd', 'hdd', 'monitor', 'keyboard', 'mouse', 'flash drive',
+  ],
+  'Phone Accessories': [
+    'charger', 'cord', 'cable', 'earpods', 'airpods', 'earpiece', 'headset',
+    'headphones', 'bluetooth', 'speaker', 'pouch', 'case', 'screen guard',
+    'tempered glass', 'ring light', 'tripod', 'selfie stick', 'smartwatch',
+  ],
+  'Gaming & Console Rentals': [
+    'ps4', 'ps5', 'ps3', 'playstation', 'xbox', 'nintendo', 'console',
+    'gamepad', 'controller', 'fifa', 'pes', 'gaming', 'fc24', 'fc25',
+  ],
+  'Power Banks & Charging': [
+    'power bank', 'powerbank', 'oraimo', 'new age', '20000mah', '10000mah',
+    '30000mah', 'fast charger', 'solar', 'inverter', 'extension box', 'extension',
+    'rechargeable', 'battery',
+  ],
+
+  // Fashion & Clothing
+  'Shoes & Sneakers': [
+    'shoe', 'shoes', 'sneakers', 'sneaker', 'nike', 'adidas', 'jordan',
+    'puma', 'crocs', 'slides', 'palm', 'palms', 'sandals', 'heels',
+    'loafers', 'boots', 'canvas', 'footwear', 'timberland',
+  ],
+  'Bags & Backpacks': [
+    'bag', 'bags', 'backpack', 'school bag', 'laptop bag', 'handbag',
+    'tote', 'crossbody', 'purse', 'wallet', 'luggage', 'travel bag', 'box',
+  ],
+  'Thrift Clothes (Okrika)': [
+    'okrika', 'thrift', 'bale', 'hoodie', 'tshirt', 't-shirt', 'shirt',
+    'polo', 'jean', 'jeans', 'trouser', 'trousers', 'cargo', 'joggers',
+    'jacket', 'gown', 'top', 'crop top', 'skirt', 'shorts', 'cloth', 'clothes',
+  ],
+  'Native & Corporate Wear': [
+    'native', 'ankara', 'senator', 'agbada', 'kaftan', 'aso ebi', 'lace',
+    'suit', 'blazer', 'corporate', 'office wear', 'tie', 'dress shirt',
+  ],
+  'Jewelry & Watches': [
+    'watch', 'wristwatch', 'jewelry', 'jewellery', 'necklace', 'chain',
+    'bracelet', 'ring', 'earring', 'earrings', 'sunglasses', 'glasses', 'shades',
+  ],
+
+  // Books & Academics
+  'Textbooks & Handouts': [
+    'textbook', 'textbooks', 'book', 'books', 'handout', 'handouts',
+    'manual', 'novel', 'course material', 'gst', 'edu', 'csc', 'mth', 'bio',
+  ],
+  'Past Questions': [
+    'past question', 'past questions', 'pq', 'exam', 'test', 'cbt',
+  ],
+  Stationery: [
+    'stationery', 'pen', 'biro', 'pencil', 'notebook', 'jotter', 'exercise book',
+    'calculator', 'casio', 'scientific calculator', 'ruler', 'drawing board',
+    'lab coat', 'marker', 'highlighter', 'folder',
+  ],
+
+  // Hostel Essentials
+  Bedding: [
+    'bed', 'bedding', 'mattress', 'foam', 'pillow', 'bedsheet', 'duvet',
+    'blanket', 'mosquito net', 'curtain', 'curtains',
+  ],
+  'Cooking Utensils': [
+    'gas', 'cylinder', 'camp gas', 'burner', 'kettle', 'electric kettle',
+    'pot', 'pots', 'pan', 'frying pan', 'blender', 'hotplate', 'hot plate',
+    'plate', 'plates', 'spoon', 'cutlery', 'cooler', 'flask', 'microwave', 'fridge',
+  ],
+  Furniture: [
+    'chair', 'table', 'reading table', 'desk', 'wardrobe', 'shelf', 'rack',
+    'shoe rack', 'mirror', 'bucket', 'broom', 'mop', 'fan', 'standing fan',
+  ],
+  'Hostel Decor & Painting': [
+    'decor', 'decoration', 'wallpaper', 'led', 'strip light', 'rug', 'carpet',
+    'poster', 'frame', 'painting', 'paint', 'flower', 'plant',
+  ],
+
+  // Food & Groceries
+  'Small Chops & Snacks (Buns, Meatpie, Bread & Egg)': [
+    'small chops', 'snack', 'snacks', 'buns', 'puff', 'puff puff', 'meatpie',
+    'meat pie', 'samosa', 'spring roll', 'bread', 'egg', 'akara', 'butter',
+    'cake', 'cupcake', 'doughnut', 'chin chin', 'shawarma', 'burger',
+  ],
+  'Cooked Meals': [
+    'jollof', 'fried rice', 'ofada', 'rice', 'beans', 'stew', 'soup', 'egusi',
+    'ewedu', 'amala', 'eba', 'semo', 'fufu', 'indomie', 'spaghetti', 'noodles',
+    'chicken', 'turkey', 'fish', 'plantain', 'dodo', 'cooked', 'meal', 'plate',
+  ],
+  'Fast Food & Smoothies': [
+    'smoothie', 'smoothies', 'parfait', 'yoghurt', 'yogurt', 'ice cream',
+    'milkshake', 'waffle', 'pancake', 'pizza', 'fast food', 'sharwarma',
+  ],
+  'Raw Foodstuff': [
+    'raw', 'garri', 'yam', 'tomato', 'pepper', 'onion', 'palm oil', 'groundnut oil',
+    'crayfish', 'stockfish', 'bag of rice', 'semovita', 'golden morn', 'milo',
+    'milk', 'sugar', 'custard', 'cornflakes', 'groceries', 'provision',
+  ],
+  'Drinks & Beverages': [
+    'drink', 'drinks', 'zobo', 'tigernut', 'kunu', 'juice', 'soda', 'coke',
+    'fanta', 'sprite', 'malt', 'tea', 'coffee', 'chocolate', 'beverage',
+  ],
+  'Water Delivery': [
+    'water', 'pure water', 'sachet water', 'dispenser', 'bottled water', 'eva',
+  ],
+
+  // Services: Tech & Repairs
+  'Phone Repairs': [
+    'phone repair', 'screen replacement', 'cracked screen', 'broken screen',
+    'charging port', 'touchpad', 'iphone repair', 'android repair', 'battery replacement',
+  ],
+  'Phone Flashing & Unlocking': [
+    'flashing', 'flash', 'unlock', 'unlocking', 'frp', 'icloud', 'software',
+  ],
+  'Laptop Repairs': [
+    'laptop repair', 'windows', 'os', 'formatting', 'hinge', 'keyboard replacement',
+    'motherboard', 'ram upgrade', 'ssd upgrade',
+  ],
+  'Appliance Repairs': [
+    'appliance', 'fan repair', 'iron repair', 'kettle repair', 'tv repair', 'fridge repair',
+  ],
+
+  // Services: Beauty & Grooming
+  'Hair Styling': [
+    'hair', 'braid', 'braids', 'braiding', 'knotless', 'cornrows', 'ghana weaving',
+    'wig', 'wigs', 'frontal', 'closure', 'revamp', 'locs', 'dreadlocks', 'salon',
+  ],
+  Barbing: [
+    'barbing', 'barber', 'haircut', 'hair cut', 'fade', 'clipper', 'shave', 'beard',
+  ],
+  'Makeup & Gele': [
+    'makeup', 'make up', 'mua', 'gele', 'glam', 'bridal', 'lashes', 'brow',
+  ],
+  'Nails & Pedicure': [
+    'nails', 'nail', 'acrylic', 'manicure', 'pedicure', 'press on', 'gel polish',
+  ],
+
+  // Services: Cyber & Printing
+  'Cyber Cafe (Typing)': [
+    'typing', 'type', 'cyber', 'cafe', 'registration', 'jamb', 'waec', 'portal', 'cv',
+  ],
+  'Photocopy & Lamination': [
+    'photocopy', 'xerox', 'lamination', 'laminate', 'scanning', 'scan',
+  ],
+  'Printing & Binding': [
+    'print', 'printing', 'binding', 'spiral', 'spiral binding', 'color print', 'colour print',
+  ],
+  'Project Formatting': [
+    'project', 'thesis', 'seminar', 'formatting', 'typesetting', 'powerpoint', 'slides',
+  ],
+
+  // Services: Creative & Professional
+  'Graphic Design': [
+    'graphic', 'graphics', 'flyer', 'logo', 'poster', 'banner', 'photoshop',
+    'canva', 'coreldraw', 'branding',
+  ],
+  'Web Design': [
+    'web', 'website', 'webapp', 'landing page', 'react', 'wordpress', 'app development',
+  ],
+  Photography: [
+    'photo', 'photography', 'photographer', 'photoshoot', 'portrait', 'videography', 'camera',
+  ],
+  'Event Rentals': [
+    'event rental', 'sound system', 'speaker rental', 'canopy', 'chairs', 'decoration',
+  ],
+  'Event Tickets': [
+    'ticket', 'tickets', 'concert', 'party', 'rave', 'show', 'dinner', 'award night',
+  ],
+
+  // Services: Everyday Services
+  'Laundry & Ironing': [
+    'laundry', 'wash', 'washing', 'ironing', 'iron', 'dry clean', 'starch', 'folded',
+  ],
+  Tailoring: [
+    'tailor', 'tailoring', 'sew', 'sewing', 'alteration', 'amendment', 'fashion designer',
+  ],
+  'POS & Cash Out': [
+    'pos', 'cash', 'cash out', 'withdraw', 'withdrawal', 'transfer', 'deposit',
+  ],
+  'Delivery & Errands': [
+    'delivery', 'dispatch', 'errand', 'errands', 'pickup', 'dropoff', 'parcel',
+  ],
+  'Bike/Keke/Car Hire': [
+    'bike', 'okada', 'keke', 'cab', 'car hire', 'ride', 'shuttle', 'transport',
+  ],
+  'VTU (Data/Airtime)': [
+    'vtu', 'data', 'airtime', 'mtn', 'airtel', 'glo', '9mobile', 'sme data', 'recharge card',
+  ],
+
+  // Services: Academic & Skills
+  'Private Tutoring': [
+    'tutor', 'tutoring', 'lesson', 'tutorials', 'tutorial', 'coaching', 'home lesson',
+  ],
+  'Project Help': [
+    'project help', 'assignment', 'research', 'data analysis', 'spss', 'python', 'matlab',
+  ],
+  'Skill Acquisition': [
+    'skill', 'training', 'learn', 'bootcamp', 'workshop', 'masterclass', 'course',
+  ],
+};
 
 export function getDefaultCategorySuggestion(
   adType: AdType = 'item'
@@ -176,6 +387,129 @@ export function parseCategorySuggestion(
   };
 }
 
+function scoreKeywordInText(
+  titleLower: string,
+  descLower: string,
+  titleTokens: readonly string[],
+  descTokens: readonly string[],
+  keyword: string
+): number {
+  const kw = keyword.toLowerCase().trim();
+  if (!kw) return 0;
+
+  if (kw.includes(' ')) {
+    if (titleLower.includes(kw)) return 7;
+    if (descLower.includes(kw)) return 4;
+    return 0;
+  }
+
+  let score = 0;
+  const wordBoundary = new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+  if (wordBoundary.test(titleLower)) {
+    score += 6;
+  } else if (titleLower.includes(kw) && kw.length >= 4) {
+    score += 3.5;
+  } else if (kw.length >= 4) {
+    const maxEdits = kw.length >= 6 ? 2 : 1;
+    for (const token of titleTokens) {
+      if (Math.abs(token.length - kw.length) <= maxEdits && editDistance(token, kw) <= maxEdits) {
+        score += 3;
+        break;
+      }
+    }
+  }
+
+  if (wordBoundary.test(descLower)) {
+    score += 3;
+  } else if (descLower.includes(kw) && kw.length >= 4) {
+    score += 1.5;
+  } else if (kw.length >= 4 && score === 0) {
+    const maxEdits = kw.length >= 6 ? 2 : 1;
+    for (const token of descTokens) {
+      if (Math.abs(token.length - kw.length) <= maxEdits && editDistance(token, kw) <= maxEdits) {
+        score += 1.5;
+        break;
+      }
+    }
+  }
+
+  return score;
+}
+
+/**
+ * Classifies a listing title & description directly against the app's real
+ * category and subcategory taxonomy using weighted keyword & fuzzy matching.
+ */
+export function classifyCategoryLocally(
+  title: string,
+  description: string,
+  adType: AdType = 'item'
+): CategorySuggestionResult {
+  const trimmedTitle = title.trim();
+  const trimmedDesc = description.trim();
+  const fallbackSuggestion = getDefaultCategorySuggestion(adType);
+
+  if (!trimmedTitle && !trimmedDesc) {
+    return { suggestion: null };
+  }
+
+  const targetCategories = getCategoriesForAdType(adType);
+  const titleLower = trimmedTitle.toLowerCase();
+  const descLower = trimmedDesc.toLowerCase();
+  const titleTokens = tokenizeWords(titleLower);
+  const descTokens = tokenizeWords(descLower);
+
+  let bestScore = 0;
+  let bestSuggestion: CategorySuggestion | null = null;
+
+  for (const cat of targetCategories) {
+    const catWords = tokenizeWords(`${cat.id} ${cat.name}`);
+    let catBonus = 0;
+    for (const cw of catWords) {
+      if (cw.length >= 3) {
+        catBonus += scoreKeywordInText(titleLower, descLower, titleTokens, descTokens, cw) * 0.4;
+      }
+    }
+
+    for (const sub of cat.subs) {
+      let score = catBonus;
+
+      // Match words from the subcategory label itself
+      for (const sw of tokenizeWords(sub)) {
+        if (sw.length >= 3) {
+          score += scoreKeywordInText(titleLower, descLower, titleTokens, descTokens, sw) * 0.7;
+        }
+      }
+
+      // Match curated campus keywords for this subcategory
+      const subKeywords = SUBCATEGORY_KEYWORDS[sub] || [];
+      for (const kw of subKeywords) {
+        score += scoreKeywordInText(titleLower, descLower, titleTokens, descTokens, kw);
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestSuggestion = {
+          categoryId: cat.id,
+          subcategory: sub,
+        };
+      }
+    }
+  }
+
+  if (bestSuggestion && bestScore >= 2.5) {
+    return {
+      suggestion: bestSuggestion,
+      isFallback: false,
+    };
+  }
+
+  return {
+    suggestion: fallbackSuggestion,
+    isFallback: true,
+  };
+}
+
 export async function suggestCategory(
   title: string,
   description: string,
@@ -183,7 +517,6 @@ export async function suggestCategory(
 ): Promise<CategorySuggestionResult> {
   const trimmedTitle = title.trim();
   const trimmedDesc = description.trim();
-  const fallbackSuggestion = getDefaultCategorySuggestion(adType);
 
   if (!trimmedTitle && !trimmedDesc) {
     return { suggestion: null };
@@ -203,44 +536,10 @@ export async function suggestCategory(
     };
   }
 
-  try {
-    const listingLabel = adType === 'service' ? 'service' : 'item';
-    const prompt = `Read this ${listingLabel} title and description. Based on this exact list of categories: ${JSON.stringify(targetCategories)}. Return ONLY the categoryId and subcategory in this exact format: categoryId|subcategory. Do not return any other text.
-
-Title: ${trimmedTitle || '(not provided)'}
-Description: ${trimmedDesc || '(not provided)'}`;
-
-    const rawText = await createGroqChatCompletion(prompt, {
-      temperature: 0.1,
-      maxTokens: 40,
-    });
-
-    if (!rawText) {
-      return {
-        suggestion: fallbackSuggestion,
-        isFallback: true,
-      };
-    }
-
-    const parsed = parseCategorySuggestion(rawText, targetCategories);
-    if (!parsed) {
-      return {
-        suggestion: fallbackSuggestion,
-        isFallback: true,
-      };
-    }
-
-    writeCachedCategorySuggestion(trimmedTitle, trimmedDesc, parsed);
-
-    return {
-      suggestion: parsed,
-      isFallback: false,
-    };
-  } catch (error) {
-    console.error('Groq Error:', error);
-    return {
-      suggestion: fallbackSuggestion,
-      isFallback: true,
-    };
+  const classified = classifyCategoryLocally(trimmedTitle, trimmedDesc, adType);
+  if (classified.suggestion && !classified.isFallback) {
+    writeCachedCategorySuggestion(trimmedTitle, trimmedDesc, classified.suggestion);
   }
+
+  return classified;
 }

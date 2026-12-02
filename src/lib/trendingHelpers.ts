@@ -1,5 +1,6 @@
 import { Accommodation, Product, Service, Store } from '../types';
 import { matchesSchoolFilter, matchesUserSchool } from './academicData';
+import { getSemanticSearchKeywords, scoreListingSimilarity } from './aiSearchService';
 import { getTimestampMillis } from './homeHelpers';
 import {
   getListingAdType,
@@ -274,6 +275,41 @@ export function accommodationToMixedFeedItem(
   };
 }
 
+function scoreMixedFeedItem(
+  item: MixedFeedItem,
+  query: string,
+  semanticKeywords: readonly string[]
+): number {
+  return scoreListingSimilarity(
+    query,
+    {
+      title: item.title,
+      subtitle:
+        item.product?.subcategory ||
+        item.service?.subcategory ||
+        item.store?.subcategory ||
+        item.accommodation?.type,
+      category:
+        item.product?.categoryName ||
+        item.product?.categoryId ||
+        item.service?.categoryId ||
+        item.store?.category,
+      description:
+        item.product?.description ||
+        item.service?.description ||
+        item.store?.description ||
+        item.accommodation?.description,
+      location:
+        item.product?.locationName ||
+        item.service?.locationName ||
+        item.store?.locationName ||
+        item.accommodation?.generalLocation,
+      extra: item.searchHaystack,
+    },
+    semanticKeywords
+  );
+}
+
 export function filterMixedFeedItems(
   items: ReadonlyArray<MixedFeedItem>,
   options: {
@@ -286,9 +322,9 @@ export function filterMixedFeedItems(
   }
 ): MixedFeedItem[] {
   const normalizedQuery = (options.searchQuery || '').trim().toLowerCase();
-  const tokens = normalizedQuery
-    .split(/\s+/)
-    .filter((token) => token.length >= 2);
+  const semanticKeywords = normalizedQuery
+    ? getSemanticSearchKeywords(normalizedQuery, 6)
+    : [];
   const activeSchoolFilter = (options.schoolFilter || '').trim();
   const hasSchoolFilter =
     Boolean(activeSchoolFilter) && activeSchoolFilter.toLowerCase() !== 'all';
@@ -340,13 +376,7 @@ export function filterMixedFeedItems(
       }
     }
     if (normalizedQuery) {
-      if (item.searchHaystack.includes(normalizedQuery)) {
-        return true;
-      }
-      if (tokens.length > 0) {
-        return tokens.some((token) => item.searchHaystack.includes(token));
-      }
-      return false;
+      return scoreMixedFeedItem(item, normalizedQuery, semanticKeywords) > 0;
     }
     return true;
   });
@@ -384,13 +414,29 @@ export function sortMixedFeedItems(
   items: ReadonlyArray<MixedFeedItem>,
   sortMode: HomeSortMode,
   options?: {
+    searchQuery?: string;
     sortByMySchool?: boolean;
     userSchool?: string | null;
     sellerSchoolsByUid?: Record<string, string>;
   }
 ): MixedFeedItem[] {
+  const trimmedSearch = (options?.searchQuery || '').trim();
   let baseSorted: MixedFeedItem[];
-  if (sortMode === 'trending') {
+
+  if (trimmedSearch) {
+    const semanticKeywords = getSemanticSearchKeywords(trimmedSearch, 6);
+    baseSorted = [...items].sort((a, b) => {
+      const scoreDiff =
+        scoreMixedFeedItem(b, trimmedSearch, semanticKeywords) -
+        scoreMixedFeedItem(a, trimmedSearch, semanticKeywords);
+      if (Math.abs(scoreDiff) > 0.01) return scoreDiff;
+      if (sortMode === 'top_rated') {
+        const trustDiff = (b.trustScore || 0) - (a.trustScore || 0);
+        if (trustDiff !== 0) return trustDiff;
+      }
+      return getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt);
+    });
+  } else if (sortMode === 'trending') {
     baseSorted = [...items];
   } else if (sortMode === 'top_rated') {
     baseSorted = [...items].sort((a, b) => {

@@ -84,6 +84,7 @@ function getBrowseCacheKey(category: string): string {
 }
 
 const SEARCH_SORT_OPTIONS = [
+  { value: 'relevance', label: 'Best Match' },
   { value: 'newest', label: 'Newest to Oldest' },
   { value: 'price_asc', label: 'Price: Low to High' },
 ] as const;
@@ -94,6 +95,9 @@ function sortSearchResults(
   items: Product[],
   sortBy: SearchSortValue
 ): Product[] {
+  if (sortBy === 'relevance') {
+    return [...items];
+  }
   const sorted = [...items];
   if (sortBy === 'price_asc') {
     sorted.sort((a, b) => {
@@ -154,7 +158,11 @@ export function MarketplaceIndex() {
     : '';
   const initialSortParam = searchParams.get('sort');
   const initialSort: SearchSortValue =
-    initialSortParam === 'price_asc' ? 'price_asc' : 'newest';
+    initialSortParam === 'price_asc'
+      ? 'price_asc'
+      : initialSortParam === 'newest'
+        ? 'newest'
+        : 'relevance';
 
   const [trendingProducts, setTrendingProducts] = useState<Product[]>(
     () => getFastCache<Product[]>('mkt_trending') || []
@@ -290,7 +298,7 @@ export function MarketplaceIndex() {
     }
     if (debouncedSearch.trim()) {
       nextParams.q = debouncedSearch.trim();
-      if (sortBy !== 'newest') nextParams.sort = sortBy;
+      if (sortBy !== 'relevance') nextParams.sort = sortBy;
     }
     const nextQueryString = new URLSearchParams(nextParams).toString();
     if (nextQueryString !== searchParams.toString()) {
@@ -348,9 +356,12 @@ export function MarketplaceIndex() {
         searchQuery,
         schoolFilter,
         priceRange,
-        sortBy: sortBy as MarketplaceSortOption,
+        sortBy:
+          isSearchActive && sortBy !== 'relevance'
+            ? (sortBy as MarketplaceSortOption)
+            : undefined,
       }),
-    [selectedCategory, searchQuery, schoolFilter, priceRange, sortBy]
+    [selectedCategory, searchQuery, schoolFilter, priceRange, sortBy, isSearchActive]
   );
 
   // Fetch Trending Carousel (Top 8 sorted by viewCount, excluding houses) respecting freshness cooldown
@@ -889,7 +900,7 @@ export function MarketplaceIndex() {
     setSchoolFilter('all');
     setPriceRange('all');
     setUsedRelatedFallback(false);
-    setSortBy('newest');
+    setSortBy('relevance');
   };
 
   if (isLegacyStoresTab) {
