@@ -695,7 +695,7 @@ export function Home() {
   useEffect(() => {
     if (displayedFeed.length === 0) return;
     warmUserProfilePics(
-      displayedFeed.map((item) => item.sellerId),
+      displayedFeed.map((entry) => entry.item.sellerId),
       24
     );
   }, [displayedFeed]);
