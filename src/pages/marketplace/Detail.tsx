@@ -176,8 +176,6 @@ export function MarketplaceDetail() {
     void loadProduct();
   }, [loadProduct]);
 
-  const productRef = useRef(product);
-  productRef.current = product;
   const viewerUidRef = useRef(user?.uid);
   viewerUidRef.current = user?.uid;
   const isAdminRef = useRef(Boolean(profile?.roles?.admin));
