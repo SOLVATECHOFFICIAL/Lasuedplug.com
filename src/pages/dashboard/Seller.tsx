@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BackButton } from '../../components/ui/BackButton';
 import {
   BarChart3,
   Building2,
@@ -746,9 +745,6 @@ export function SellerDashboard() {
         description="Manage all your Items, Services, Accommodations, Roommate posts, and Stores on Epe Market Plug."
         noIndex
       />
-      <div className="pt-4">
-        <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
-      </div>
       <DashboardModeSwitcher activeMode="seller" />
       <DashboardOnboardingBanners profile={profile} />
 

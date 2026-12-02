@@ -1,6 +1,5 @@
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { BackButton } from '../../components/ui/BackButton';
 import {
   AlertCircle,
   BadgeCheck,
@@ -512,26 +511,25 @@ export function ProfilePage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
+    <div className="max-w-3xl mx-auto px-3.5 sm:px-6 py-5 sm:py-8 space-y-4 sm:space-y-6">
       <SeoHead
         title="My Profile"
         description="Manage your Epe Market Plug profile details, school or marketer information, and verification status."
         noIndex
       />
-      <div className="space-y-1">
-        <BackButton fallbackPath="/dashboard/buyer" fallbackLabel="Back to Dashboard" />
-        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+      <div className="space-y-0.5">
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
           My Profile
         </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
           {isBusinessAccount
-            ? 'Manage your business details, operating hours, shop location, and verification.'
-            : 'Manage your personal and academic details.'}
+            ? 'Business & verification settings'
+            : 'Personal & academic details'}
         </p>
       </div>
 
       {/* Profile Overview & Circular DP Upload Section */}
-      <Card hoverable={false} className="space-y-4">
+      <Card hoverable={false} className="space-y-4 p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="flex items-center gap-4 min-w-0">
             <div className="relative shrink-0">
@@ -618,9 +616,9 @@ export function ProfilePage() {
                     Unverified
                   </Badge>
                 )}
-                <Badge variant={isProfileComplete ? 'verified' : 'pending'}>
-                  {isProfileComplete ? 'Profile Complete' : 'Incomplete Profile'}
-                </Badge>
+                {!isProfileComplete && (
+                  <Badge variant="pending">Incomplete Profile</Badge>
+                )}
               </div>
               <div className="pt-1">
                 <StarRating
@@ -644,13 +642,14 @@ export function ProfilePage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
             <Button
               type="button"
               variant="outline"
               size="sm"
               disabled={uploadingPic || picLock.isLocked}
               onClick={() => dpFileInputRef.current?.click()}
+              className="flex-1 sm:flex-initial"
             >
               {uploadingPic ? (
                 <>
@@ -672,26 +671,22 @@ export function ProfilePage() {
                 size="sm"
                 disabled={loadingVerification}
                 onClick={handleOpenVerifyModal}
-                className="border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 hover:border-emerald-300"
+                className="flex-1 sm:flex-initial border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 hover:border-emerald-300"
               >
                 <BadgeCheck className="w-4 h-4" />
-                <span>Apply for Verification</span>
+                <span>Get Verified</span>
               </Button>
             )}
           </div>
         </div>
 
-        {picLock.isLocked && picLock.lockMessage ? (
+        {picLock.isLocked && picLock.lockMessage && (
           <p
             role="status"
             data-testid="profile-pic-lock-notice"
             className="text-xs text-slate-500 dark:text-slate-400"
           >
             {picLock.lockMessage}
-          </p>
-        ) : (
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Upload a clear profile photo.
           </p>
         )}
 
@@ -707,15 +702,16 @@ export function ProfilePage() {
       </Card>
 
       {/* Edit Profile Form */}
-      <Card hoverable={false} className="space-y-6">
+      <Card hoverable={false} className="space-y-5 p-4 sm:p-6">
         <div className="space-y-1">
-          <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
-            Edit Profile Details
+          <h3 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">
+            Profile Details
           </h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Complete all fields below to unlock buying, selling, and messaging on
-            Epe Market Plug.
-          </p>
+          {!isProfileComplete && (
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Complete all fields below to unlock buying, selling, and messaging.
+            </p>
+          )}
           <p className="text-[11px] text-slate-400 dark:text-slate-500">
             Saved profile details cannot be edited directly. Contact support via the footer if an update is needed.
           </p>
@@ -1094,18 +1090,20 @@ export function ProfilePage() {
             </div>
           )}
 
-          <div className="pt-2 flex justify-end">
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              disabled={saving || allEditableFieldsLocked}
-              className="shrink-0 self-end sm:self-auto"
-            >
-              <Save className="w-4 h-4" />
-              {saving ? 'Saving changes...' : 'Save Profile'}
-            </Button>
-          </div>
+          {!allEditableFieldsLocked && (
+            <div className="pt-2 flex justify-end">
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                disabled={saving}
+                className="w-full sm:w-auto shrink-0"
+              >
+                <Save className="w-4 h-4" />
+                {saving ? 'Saving changes...' : 'Save Profile'}
+              </Button>
+            </div>
+          )}
         </form>
       </Card>
 

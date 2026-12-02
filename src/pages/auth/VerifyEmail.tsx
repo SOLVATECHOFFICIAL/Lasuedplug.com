@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { LOGO_URL, SITE_NAME } from '../../lib/constants';
+import { SITE_NAME } from '../../lib/constants';
 import { formatFirebaseAuthError } from '../../lib/authHelpers';
 import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
@@ -176,17 +176,8 @@ export function VerifyEmailPage() {
       <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
       <Card hoverable={false} className="p-5 sm:p-7 space-y-4">
         <div className="text-center space-y-2">
-          <div className="flex items-center justify-center gap-2.5">
-            <img
-              src={LOGO_URL}
-              alt={SITE_NAME}
-              loading="lazy"
-              decoding="async"
-              className="h-8 w-auto object-contain"
-            />
-            <div className="w-9 h-9 rounded-full bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-              <MailCheck className="w-4 h-4" />
-            </div>
+          <div className="w-11 h-11 mx-auto rounded-full bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+            <MailCheck className="w-5 h-5" />
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             Verify your email to activate

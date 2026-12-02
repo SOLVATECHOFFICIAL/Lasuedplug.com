@@ -43,7 +43,6 @@ import { CardSkeletonGrid } from '../../components/feedback/Loading';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { Card } from '../../components/ui/Card';
-import { BackButton } from '../../components/ui/BackButton';
 import { UserAvatar } from '../../components/ui/UserAvatar';
 import { VerifiedBadge } from '../../components/ui/VerifiedBadge';
 import { Button } from '../../components/ui/Button';
@@ -378,9 +377,6 @@ export function BuyerDashboard() {
         description="View your saved marketplace items and track sellers you have contacted on Epe Market Plug."
         noIndex
       />
-      <div className="pt-4">
-        <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
-      </div>
       <DashboardModeSwitcher activeMode="buyer" />
       <DashboardOnboardingBanners profile={profile} />
 

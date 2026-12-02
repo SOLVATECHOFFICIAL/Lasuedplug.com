@@ -1,5 +1,5 @@
-import { ShoppingBag, Store } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { ShoppingBag, Store, UserCircle } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { DashboardMode, saveDashboardMode } from '../../lib/dashboardMode';
 
 interface DashboardModeSwitcherProps {
@@ -57,9 +57,13 @@ export function DashboardModeSwitcher({
           </button>
         </div>
 
-        <p className="hidden md:block text-xs text-slate-500 dark:text-slate-400">
-          Your last selected mode is remembered automatically.
-        </p>
+        <Link
+          to="/dashboard/profile"
+          className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-slate-900 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-colors"
+        >
+          <UserCircle className="w-4 h-4" aria-hidden="true" />
+          <span>My Profile</span>
+        </Link>
       </div>
     </div>
   );

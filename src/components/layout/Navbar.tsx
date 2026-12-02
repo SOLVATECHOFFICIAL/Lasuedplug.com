@@ -257,28 +257,29 @@ export function Navbar() {
       <OfflineBanner />
       <div className="border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto flex justify-between items-center px-3 sm:px-6 h-14 md:h-16 gap-1.5 sm:gap-2">
-          {/* Left: Logo + Wordmark */}
-          <Link
-            to="/"
-            state={{ explicitNav: true }}
-            onClick={() => {
-              if (location.pathname === '/' && typeof window !== 'undefined') {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }
-            }}
-            className="flex items-center gap-1.5 sm:gap-2.5 flex-1 md:flex-initial min-w-0 group transition-all duration-200"
-          >
+          {/* Left: Non-tappable Logo + Tappable Brand Name */}
+          <div className="flex items-center gap-2 sm:gap-2.5 flex-1 md:flex-initial min-w-0">
             <img
               src={LOGO_URL}
-              alt={SITE_NAME}
+              alt=""
+              aria-hidden="true"
               loading="eager"
               decoding="sync"
-              className="h-7 sm:h-8 md:h-10 w-auto object-contain shrink-0"
+              className="h-8 sm:h-9 md:h-10 w-auto object-contain shrink-0 rounded-md select-none pointer-events-none dark:bg-white/95 dark:px-1 dark:py-0.5"
             />
-            <span className="font-display font-extrabold text-[15px] sm:text-lg text-slate-900 dark:text-white tracking-tight group-hover:text-brand-blue dark:group-hover:text-blue-400 transition-colors duration-200 truncate">
+            <Link
+              to="/"
+              state={{ explicitNav: true }}
+              onClick={() => {
+                if (location.pathname === '/' && typeof window !== 'undefined') {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
+              className="font-display font-extrabold text-[15px] sm:text-lg text-slate-900 dark:text-white tracking-tight hover:text-brand-blue dark:hover:text-blue-400 transition-colors duration-200 truncate"
+            >
               {SITE_NAME}
-            </span>
-          </Link>
+            </Link>
+          </div>
 
           {/* Desktop Center Links */}
           <nav
@@ -697,38 +698,22 @@ export function Navbar() {
               </button>
             )}
             {!loading && user && (
-              <>
-                <Link
-                  to="/notifications"
-                  aria-label={
-                    totalBadgeCount > 0
-                      ? `Notifications (${totalBadgeCount} unread)`
-                      : 'Notifications'
-                  }
-                  className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-200 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-200 active:scale-95 shrink-0"
-                >
-                  <Bell className="w-4 h-4" />
-                  {totalBadgeCount > 0 && (
-                    <span className="absolute top-0 right-0 min-w-[16px] h-[16px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center leading-none">
-                      {totalBadgeCount > 99 ? '99+' : totalBadgeCount}
-                    </span>
-                  )}
-                </Link>
-                <Link
-                  to="/dashboard/profile"
-                  aria-label="Go to profile"
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center overflow-hidden transition-all duration-200 active:scale-95 shrink-0"
-                >
-                  <UserAvatar
-                    uid={user.uid}
-                    src={avatarSrc}
-                    name={displayName}
-                    email={user.email}
-                    size="md"
-                    className="w-full h-full border-0"
-                  />
-                </Link>
-              </>
+              <Link
+                to="/notifications"
+                aria-label={
+                  totalBadgeCount > 0
+                    ? `Notifications (${totalBadgeCount} unread)`
+                    : 'Notifications'
+                }
+                className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-200 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-200 active:scale-95 shrink-0"
+              >
+                <Bell className="w-4 h-4" />
+                {totalBadgeCount > 0 && (
+                  <span className="absolute top-0 right-0 min-w-[16px] h-[16px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center leading-none">
+                    {totalBadgeCount > 99 ? '99+' : totalBadgeCount}
+                  </span>
+                )}
+              </Link>
             )}
             <button
               type="button"
@@ -762,18 +747,9 @@ export function Navbar() {
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }
                 }}
-                className="flex items-center gap-2.5 min-w-0"
+                className="font-display font-extrabold text-lg text-slate-900 dark:text-white tracking-tight truncate"
               >
-                <img
-                  src={LOGO_URL}
-                  alt={SITE_NAME}
-                  loading="eager"
-                  decoding="sync"
-                  className="h-9 sm:h-10 w-auto object-contain shrink-0"
-                />
-                <span className="font-display font-extrabold text-lg text-slate-900 dark:text-white tracking-tight truncate">
-                  {SITE_NAME}
-                </span>
+                {SITE_NAME}
               </Link>
               <div className="flex items-center gap-1.5">
                 <button

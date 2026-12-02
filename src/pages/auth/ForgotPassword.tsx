@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { AlertCircle, CheckCircle2, Mail } from 'lucide-react';
 import { auth } from '../../lib/firebase';
-import { LOGO_URL, SITE_NAME } from '../../lib/constants';
+import { SITE_NAME } from '../../lib/constants';
 import {
   formatFirebaseAuthError,
   validateEmailField,
@@ -69,14 +69,7 @@ export function ForgotPasswordPage() {
       />
       <BackButton fallbackPath="/" fallbackLabel="Back to Home" />
       <Card hoverable={false} className="p-6 sm:p-8 space-y-6">
-        <div className="text-center space-y-2">
-          <img
-            src={LOGO_URL}
-            alt={SITE_NAME}
-            loading="lazy"
-            decoding="async"
-            className="h-12 w-auto mx-auto object-contain"
-          />
+        <div className="text-center space-y-1.5">
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             Reset your password
           </h1>
