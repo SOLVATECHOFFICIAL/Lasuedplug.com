@@ -39,7 +39,7 @@ export function ReportUserModal({
       });
       setReason('');
       showToast(
-        'User report submitted. LASUEDPLUG Admins will review it shortly.',
+        'User report submitted. Epe Market Plug Admins will review it shortly.',
         'success'
       );
       onReported?.();
@@ -91,7 +91,7 @@ export function ReportUserModal({
 
         <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
           Report <span className="font-semibold text-slate-900 dark:text-white">{targetUserName}</span>{' '}
-          to LASUEDPLUG Admins if you suspect fraud, impersonation, harassment, or unsafe conduct.
+          to Epe Market Plug Admins if you suspect fraud, impersonation, harassment, or unsafe conduct.
         </p>
 
         <textarea

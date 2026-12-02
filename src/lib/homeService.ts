@@ -48,9 +48,11 @@ export interface PublicSellerStats {
   trustScore: number;
   reviewCount: number;
   isVerified: boolean;
+  campus?: string;
 }
 
 const TRUST_CACHE_TTL_MS = 15 * 60_000;
+const TRUST_CACHE_KEY_PREFIX = 'user_trust_v2:';
 
 async function fetchLatestFromCollection<
   T extends { id?: string; isApproved: boolean; isActive: boolean; createdAt: unknown }
@@ -220,7 +222,7 @@ export async function fetchPublicUserTrustMap(
   for (const uid of uniqueUids) {
     if (!force) {
       const cached = getFastCacheEnvelope<PublicSellerStats>(
-        `user_trust:${uid}`,
+        `${TRUST_CACHE_KEY_PREFIX}${uid}`,
         TRUST_CACHE_TTL_MS
       );
       if (cached) {
@@ -265,9 +267,15 @@ export async function fetchPublicUserTrustMap(
                 ? data.reviewCount
                 : 0,
             isVerified: Boolean(data.isVerified),
+            campus:
+              typeof data.campus === 'string' && data.campus.trim()
+                ? data.campus.trim()
+                : undefined,
           };
           result[docSnap.id] = stats;
-          setFastCache(`user_trust:${docSnap.id}`, stats, { idbOnly: true });
+          setFastCache(`${TRUST_CACHE_KEY_PREFIX}${docSnap.id}`, stats, {
+            idbOnly: true,
+          });
         });
         chunk.forEach((uid) => {
           if (!foundIds.has(uid)) {

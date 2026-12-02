@@ -409,13 +409,20 @@ export function MarketplaceEdit() {
             listing.sellerSnapshot?.fullName ||
             profile?.fullName ||
             user.displayName ||
-            'LASUEDPLUG Seller',
+            'Epe Market Plug Seller',
           isVerified: Boolean(
             profile?.isVerified ?? listing.sellerSnapshot?.isVerified
           ),
           accountType:
             listing.sellerSnapshot?.accountType ||
             resolveAccountType(profile),
+          ...(profile?.campus?.trim() || listing.sellerSnapshot?.campus?.trim()
+            ? {
+                campus:
+                  profile?.campus?.trim() ||
+                  listing.sellerSnapshot?.campus?.trim(),
+              }
+            : {}),
           ...(listing.sellerSnapshot?.profilePic
             ? { profilePic: listing.sellerSnapshot.profilePic }
             : {}),
@@ -882,7 +889,7 @@ export function MarketplaceEdit() {
                   clearFieldError('locationName');
                 }}
                 error={fieldErrors.locationName}
-                placeholder="e.g. Opposite LASUED Main Gate"
+                placeholder="e.g. Epe Main Market or Opposite School Gate"
                 required
               />
 

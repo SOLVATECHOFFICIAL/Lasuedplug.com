@@ -26,11 +26,12 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import {
-  CAMPUS_OPTIONS,
+  getLevelsForCampus,
   GRADUATE_LEVEL,
-  LEVELS_BY_CAMPUS,
   handleCampusCascade,
-  isValidCampus,
+  isPresetCampus,
+  OTHER_SCHOOL_VALUE,
+  SCHOOL_INSTITUTIONS,
 } from '../../lib/academicData';
 import {
   AdminAccountTypeFilter,
@@ -689,9 +690,17 @@ export function AdminUsers() {
         const hasGps =
           typeof inspectUser.latitude === 'number' &&
           typeof inspectUser.longitude === 'number';
-        const availableLevels = isValidCampus(editForm.campus)
-          ? [...LEVELS_BY_CAMPUS[editForm.campus], GRADUATE_LEVEL]
-          : [...LEVELS_BY_CAMPUS.LASU, GRADUATE_LEVEL];
+        const availableLevels = [
+          ...new Set([
+            ...getLevelsForCampus(editForm.campus || 'LASU'),
+            GRADUATE_LEVEL,
+          ]),
+        ];
+        const selectCampusValue = !editForm.campus.trim()
+          ? ''
+          : isPresetCampus(editForm.campus.trim())
+            ? editForm.campus.trim()
+            : OTHER_SCHOOL_VALUE;
 
         return (
           <div
@@ -989,19 +998,29 @@ export function AdminUsers() {
                         htmlFor="admin-edit-campus"
                         className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
                       >
-                        Campus
+                        School / Institution
                       </label>
                       <select
                         id="admin-edit-campus"
-                        value={editForm.campus}
+                        value={selectCampusValue}
                         onChange={(e) => {
+                          const selected = e.target.value;
+                          if (selected === OTHER_SCHOOL_VALUE) {
+                            setEditForm((prev) => ({
+                              ...prev,
+                              campus: isPresetCampus(prev.campus.trim())
+                                ? ''
+                                : prev.campus,
+                            }));
+                            return;
+                          }
                           const cascaded = handleCampusCascade(
-                            e.target.value,
+                            selected,
                             editForm.level
                           );
                           setEditForm((prev) => ({
                             ...prev,
-                            campus: e.target.value,
+                            campus: selected,
                             level:
                               prev.level === GRADUATE_LEVEL
                                 ? GRADUATE_LEVEL
@@ -1010,12 +1029,47 @@ export function AdminUsers() {
                         }}
                         className="block w-full px-3 py-2 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       >
-                        {CAMPUS_OPTIONS.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
+                        <option value="">Not Set</option>
+                        <optgroup label="Universities & Colleges">
+                          {SCHOOL_INSTITUTIONS.filter(
+                            (inst) => inst.group === 'Universities & Colleges'
+                          ).map((inst) => (
+                            <option key={inst.value} value={inst.value}>
+                              {inst.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Technical & Vocational Institutions">
+                          {SCHOOL_INSTITUTIONS.filter(
+                            (inst) =>
+                              inst.group ===
+                              'Technical & Vocational Institutions'
+                          ).map((inst) => (
+                            <option key={inst.value} value={inst.value}>
+                              {inst.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Other">
+                          <option value={OTHER_SCHOOL_VALUE}>
+                            Other (Custom School)
                           </option>
-                        ))}
+                        </optgroup>
                       </select>
+                      {selectCampusValue === OTHER_SCHOOL_VALUE && (
+                        <input
+                          type="text"
+                          value={editForm.campus}
+                          onChange={(e) =>
+                            setEditForm((prev) => ({
+                              ...prev,
+                              campus: e.target.value,
+                            }))
+                          }
+                          placeholder="Enter custom school or institution"
+                          className="mt-1.5 block w-full px-3 py-2 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      )}
                     </div>
 
                     <div className="space-y-1.5">

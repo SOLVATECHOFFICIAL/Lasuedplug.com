@@ -457,7 +457,7 @@ export function SellerDashboard() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 space-y-6">
       <SeoHead
         title="Seller Dashboard"
-        description="Manage all your Items, Services, Accommodations, Roommate posts, and Campus Stores on LASUEDPLUG."
+        description="Manage all your Items, Services, Accommodations, Roommate posts, and Stores on Epe Market Plug."
         noIndex
       />
       <DashboardModeSwitcher activeMode="seller" />
@@ -619,7 +619,7 @@ export function SellerDashboard() {
         <EmptyState
           icon={StoreIcon}
           title="Nothing here yet"
-          description="Be the first to post an item, campus service, room listing, roommate request, or open a Campus Store on LASUEDPLUG."
+          description="Be the first to post an item, service, room listing, roommate request, or open a Store on Epe Market Plug."
           actionLabel="Post a Listing"
           actionTo="/marketplace/create"
         />
@@ -929,7 +929,7 @@ export function SellerDashboard() {
               <span className="font-semibold text-slate-900 dark:text-white">
                 &ldquo;{deleteTarget.title}&rdquo;
               </span>{' '}
-              ({getSellerModuleBadgeLabel(deleteTarget._type)}) from LASUEDPLUG.
+              ({getSellerModuleBadgeLabel(deleteTarget._type)}) from Epe Market Plug.
             </p>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">

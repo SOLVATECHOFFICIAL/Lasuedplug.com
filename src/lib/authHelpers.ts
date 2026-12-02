@@ -6,13 +6,16 @@ export function buildNewUserProfile(params: {
   email: string;
   fullName?: string;
   accountType?: AccountType;
+  campus?: string;
   timestamp: unknown;
 }): UserProfile {
+  const cleanCampus = (params.campus || '').trim();
   return {
     uid: params.uid,
     email: params.email.trim().toLowerCase(),
     fullName: params.fullName?.trim() || '',
     accountType: params.accountType === 'business' ? 'business' : 'student',
+    ...(cleanCampus ? { campus: cleanCampus } : {}),
     trustScore: 0,
     reviewCount: 0,
     roles: {
@@ -73,6 +76,8 @@ export function isValidEmail(email: string): boolean {
 
 export interface SignupFormErrors {
   fullName?: string;
+  campus?: string;
+  customCampus?: string;
   email?: string;
   password?: string;
   confirmPassword?: string;
@@ -83,6 +88,8 @@ export function validateSignupForm(values: {
   email: string;
   password: string;
   confirmPassword: string;
+  campus?: string;
+  customCampus?: string;
 }): SignupFormErrors {
   const errors: SignupFormErrors = {};
 
@@ -90,6 +97,20 @@ export function validateSignupForm(values: {
     errors.fullName = 'Full name is required.';
   } else if (values.fullName.trim().length < 2) {
     errors.fullName = 'Please enter your full name.';
+  }
+
+  if (values.campus !== undefined) {
+    const selectedCampus = values.campus.trim();
+    if (!selectedCampus) {
+      errors.campus = 'Please select your school or institution.';
+    } else if (selectedCampus === 'Other') {
+      const custom = (values.customCampus || '').trim();
+      if (!custom) {
+        errors.customCampus = 'Please enter your school or institution name.';
+      } else if (custom.length < 2) {
+        errors.customCampus = 'Please enter a valid school or institution name.';
+      }
+    }
   }
 
   if (!values.email.trim()) {

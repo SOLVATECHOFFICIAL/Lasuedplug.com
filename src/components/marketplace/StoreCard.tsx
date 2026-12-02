@@ -2,6 +2,7 @@ import { memo, MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, MapPin, Share2, Store as StoreIcon } from 'lucide-react';
 import { Store } from '../../types';
+import { getSchoolShortLabel } from '../../lib/academicData';
 import { saveRecentlyViewed } from '../../lib/recentlyViewed';
 import { shareListing } from '../../lib/shareUtils';
 import { warmImages } from '../../lib/imageCache';
@@ -10,11 +11,13 @@ import { Card } from '../ui/Card';
 import { StarRating } from '../ui/StarRating';
 import { UserAvatar } from '../ui/UserAvatar';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
+import { BookmarkButton } from './BookmarkButton';
 import { ProductImage } from './ProductImage';
 
 interface StoreCardProps {
   store: Store;
   isVerifiedOwner?: boolean;
+  sellerSchool?: string;
   priority?: boolean;
   className?: string;
 }
@@ -22,11 +25,15 @@ interface StoreCardProps {
 export const StoreCard = memo(function StoreCard({
   store,
   isVerifiedOwner,
+  sellerSchool,
   priority = false,
   className = '',
 }: StoreCardProps) {
   const storeHref = store.id ? `/store/${store.id}` : '/services?tab=stores';
   const verified = Boolean(isVerifiedOwner ?? store.ownerSnapshot?.isVerified);
+  const schoolLabel = getSchoolShortLabel(
+    sellerSchool || store.ownerSnapshot?.campus
+  );
 
   const storePrimaryImage = store.images?.[0] || store.logoUrl;
 
@@ -111,8 +118,8 @@ export const StoreCard = memo(function StoreCard({
               )}
             </div>
 
-            {(store.ownerSnapshot?.fullName || store.ownerId) && (
-              <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 min-w-0">
+            {(store.ownerSnapshot?.fullName || store.ownerId || schoolLabel) && (
+              <div className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 min-w-0">
                 <UserAvatar
                   uid={store.ownerId}
                   src={store.ownerSnapshot?.profilePic}
@@ -120,9 +127,22 @@ export const StoreCard = memo(function StoreCard({
                   size="2xs"
                 />
                 <span className="truncate">
-                  {store.ownerSnapshot?.fullName || 'Campus Store Owner'}
+                  {store.ownerSnapshot?.fullName || 'Store Owner'}
                 </span>
-              </p>
+                {schoolLabel && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-600 shrink-0">
+                      ·
+                    </span>
+                    <span
+                      className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate max-w-[100px]"
+                      title={schoolLabel}
+                    >
+                      {schoolLabel}
+                    </span>
+                  </>
+                )}
+              </div>
             )}
 
             <StarRating
@@ -156,15 +176,27 @@ export const StoreCard = memo(function StoreCard({
       </Card>
     </Link>
 
-      <button
-        type="button"
-        onClick={handleShareClick}
-        aria-label={`Share ${store.name}`}
-        title="Share store"
-        className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/90 dark:border-slate-700 shadow-sm backdrop-blur-sm flex items-center justify-center transition-all duration-150 active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
-      >
-        <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-      </button>
+      <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+        <BookmarkButton
+          id={store.id}
+          type="store"
+          title={store.name}
+          subtitle={schoolLabel || store.category || 'Campus Store'}
+          priceLabel={store.openingHours?.trim() || store.locationName || 'Storefront'}
+          imageUrl={storePrimaryImage}
+          href={storeHref}
+          isVerified={verified}
+        />
+        <button
+          type="button"
+          onClick={handleShareClick}
+          aria-label={`Share ${store.name}`}
+          title="Share store"
+          className="w-8 h-8 rounded-full bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/90 dark:border-slate-700 shadow-sm backdrop-blur-sm flex items-center justify-center transition-all duration-150 active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 });

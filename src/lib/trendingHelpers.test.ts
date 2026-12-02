@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyTwoHourTrendingShuffle,
+  buildContinuousHomeFeed,
   filterMixedFeedItems,
   getCurrentTwoHourSeed,
   MixedFeedItem,
@@ -274,4 +275,187 @@ test('saveDashboardMode persists buyer/seller preference under dashboard_mode ke
   } finally {
     env.cleanup();
   }
+});
+
+test('sortMixedFeedItems prioritizes user school first while preserving secondary sort order and keeping all schools visible', () => {
+  const items: MixedFeedItem[] = [
+    {
+      id: 'lasu-newest',
+      _type: 'item',
+      title: 'LASU Phone',
+      sellerId: 'u-lasu',
+      sellerSchool: 'LASU',
+      isVerified: true,
+      trustScore: 5.0,
+      reviewCount: 20,
+      contactCount: 10,
+      viewCount: 50,
+      createdAt: 1000,
+      searchHaystack: 'lasu phone',
+    },
+    {
+      id: 'yaba-older',
+      _type: 'store',
+      title: 'YABATECH Store',
+      sellerId: 'u-yaba-1',
+      sellerSchool: 'YABATECH, Epe Campus',
+      isVerified: true,
+      trustScore: 4.0,
+      reviewCount: 5,
+      contactCount: 2,
+      viewCount: 10,
+      createdAt: 200,
+      searchHaystack: 'yabatech store',
+    },
+    {
+      id: 'yaba-via-map',
+      _type: 'service',
+      title: 'YABATECH Repairs',
+      sellerId: 'u-yaba-2',
+      isVerified: false,
+      trustScore: 4.5,
+      reviewCount: 8,
+      contactCount: 3,
+      viewCount: 15,
+      createdAt: 500,
+      searchHaystack: 'yabatech repairs',
+    },
+  ];
+
+  const bySchoolNewest = sortMixedFeedItems(items, 'newest', {
+    sortByMySchool: true,
+    userSchool: 'YABATECH, Epe Campus',
+    sellerSchoolsByUid: { 'u-yaba-2': 'YABATECH, Epe Campus' },
+  });
+  assert.deepEqual(
+    bySchoolNewest.map((i) => i.id),
+    ['yaba-via-map', 'yaba-older', 'lasu-newest']
+  );
+
+  const bySchoolTopRated = sortMixedFeedItems(items, 'top_rated', {
+    sortByMySchool: true,
+    userSchool: 'YABATECH, Epe Campus',
+    sellerSchoolsByUid: { 'u-yaba-2': 'YABATECH, Epe Campus' },
+  });
+  assert.deepEqual(
+    bySchoolTopRated.map((i) => i.id),
+    ['yaba-via-map', 'yaba-older', 'lasu-newest']
+  );
+
+  // Public guest schoolFilter restricts feed to matching institution
+  assert.deepEqual(
+    filterMixedFeedItems(items, {
+      schoolFilter: 'LASU',
+    }).map((i) => i.id),
+    ['lasu-newest']
+  );
+
+  assert.deepEqual(
+    filterMixedFeedItems(items, {
+      schoolFilter: 'YABATECH, Epe Campus',
+      sellerSchoolsByUid: { 'u-yaba-2': 'YABATECH, Epe Campus' },
+    }).map((i) => i.id),
+    ['yaba-older', 'yaba-via-map']
+  );
+});
+
+test('filterMixedFeedItems filters by priceRange across products and services', () => {
+  const items: MixedFeedItem[] = [
+    productToMixedFeedItem({
+      id: 'cheap',
+      sellerId: 'u1',
+      title: 'Notebook Pack',
+      description: 'Exercise books',
+      categoryId: 'books',
+      price: 2500,
+      priceType: 'fixed',
+      adType: 'item',
+      images: [],
+      whatsappNumber: '2348011111111',
+      viewCount: 1,
+      contactCount: 0,
+      isApproved: true,
+      isActive: true,
+      createdAt: 100,
+    }),
+    productToMixedFeedItem({
+      id: 'mid',
+      sellerId: 'u2',
+      title: 'Bluetooth Speaker',
+      description: 'Portable speaker',
+      categoryId: 'electronics',
+      price: 15000,
+      priceType: 'fixed',
+      adType: 'item',
+      images: [],
+      whatsappNumber: '2348022222222',
+      viewCount: 1,
+      contactCount: 0,
+      isApproved: true,
+      isActive: true,
+      createdAt: 200,
+    }),
+    storeToMixedFeedItem({
+      id: 'shop',
+      ownerId: 'u3',
+      name: 'Campus Print Shop',
+      description: 'Printing',
+      category: 'Cyber',
+      locationName: 'Gate',
+      whatsappNumber: '2348033333333',
+      isApproved: true,
+      isActive: true,
+      createdAt: 300,
+    }),
+  ];
+
+  assert.deepEqual(
+    filterMixedFeedItems(items, { priceRange: 'under_5k' }).map((i) => i.id),
+    ['cheap']
+  );
+  assert.deepEqual(
+    filterMixedFeedItems(items, { priceRange: '5k_20k' }).map((i) => i.id),
+    ['mid']
+  );
+  assert.deepEqual(
+    filterMixedFeedItems(items, { priceRange: 'contact' }).map((i) => i.id),
+    ['shop']
+  );
+});
+
+test('buildContinuousHomeFeed extends infinitely across cycles without seam duplicates when allowLoop is true', () => {
+  const items: MixedFeedItem[] = ['a', 'b', 'c', 'd'].map((id, idx) => ({
+    id,
+    _type: 'item',
+    title: `Item ${id}`,
+    sellerId: `seller-${id}`,
+    isVerified: idx % 2 === 0,
+    trustScore: 4.5,
+    reviewCount: 2,
+    contactCount: 1,
+    viewCount: 5,
+    createdAt: 1000 - idx,
+    searchHaystack: `item ${id}`,
+  }));
+
+  const entries = buildContinuousHomeFeed(items, 14, {
+    sellerSchoolsByUid: { 'seller-a': 'LASUED' },
+    allowLoop: true,
+  });
+
+  assert.equal(entries.length, 14);
+  assert.deepEqual(
+    entries.slice(0, 4).map((e) => e.item.id),
+    ['a', 'b', 'c', 'd']
+  );
+  assert.equal(entries[0].item.sellerSchool, 'LASUED');
+  assert.notEqual(entries[3].item.id, entries[4].item.id);
+
+  const uniqueKeys = new Set(entries.map((e) => e.renderKey));
+  assert.equal(uniqueKeys.size, 14);
+
+  const finiteSearch = buildContinuousHomeFeed(items, 14, {
+    allowLoop: false,
+  });
+  assert.equal(finiteSearch.length, 4);
 });

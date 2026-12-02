@@ -104,9 +104,9 @@ export function buildSuggestionWhatsAppUrl(params: {
   authorName?: string;
 }): string {
   const categoryLabel = getSuggestionCategoryLabel(params.category);
-  const author = (params.authorName || '').trim() || 'LASUEDPLUG User';
+  const author = (params.authorName || '').trim() || 'Epe Market Plug User';
   const message = [
-    'Hello LASUEDPLUG Team, here is my suggestion for the app/site:',
+    'Hello Epe Market Plug Team, here is my suggestion for the app/site:',
     '',
     `Category: ${categoryLabel}`,
     `Title: ${params.title.trim()}`,

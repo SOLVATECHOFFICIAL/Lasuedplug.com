@@ -87,7 +87,7 @@ export function SuggestionsPage() {
       setTitle('');
       setDetails('');
       showToast(
-        'Thank you! Your suggestion has been saved for the LASUEDPLUG team.',
+        'Thank you! Your suggestion has been saved for the Epe Market Plug team.',
         'success'
       );
     } catch (err) {
@@ -106,8 +106,8 @@ export function SuggestionsPage() {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 pb-24 md:pb-12 space-y-8">
       <SeoHead
         title="Suggestions & Updates"
-        ogTitle="Suggest New Features — LASUEDPLUG"
-        description="Suggest what we should add next to LASUEDPLUG and join the WhatsApp updates group."
+        ogTitle="Suggest New Features — Epe Market Plug"
+        description="Suggest what we should add next to Epe Market Plug (Epe Marketplace) and join the WhatsApp updates group."
       />
 
       <div>
@@ -131,7 +131,7 @@ export function SuggestionsPage() {
           Suggest What We Should Add Next
         </h1>
         <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-          Have an idea to make LASUEDPLUG better for students, marketers, or hostel hunters?
+          Have an idea to make Epe Market Plug better for students, artisans, marketers, or hostel hunters?
           Drop your suggestion below and join our WhatsApp updates group to get notified as
           soon as new features roll out.
         </p>
@@ -166,7 +166,7 @@ export function SuggestionsPage() {
                   </p>
                   <p className="text-xs text-emerald-800 dark:text-emerald-300/90 leading-relaxed">
                     {lastSubmitted.deliveryChannel === 'firestore'
-                      ? 'Your suggestion has been saved for the LASUEDPLUG team. Want faster updates when it goes live? Join the WhatsApp Updates Group.'
+                      ? 'Your suggestion has been saved for the Epe Market Plug team. Want faster updates when it goes live? Join the WhatsApp Updates Group.'
                       : 'Your suggestion is saved on this device. You can also send it directly on WhatsApp or join our Updates Group below.'}
                   </p>
                 </div>
@@ -242,7 +242,7 @@ export function SuggestionsPage() {
                     setErrors((prev) => ({ ...prev, details: undefined }));
                   }
                 }}
-                placeholder="Tell us what problem it solves or how you want it to work on LASUEDPLUG..."
+                placeholder="Tell us what problem it solves or how you want it to work on Epe Market Plug..."
                 maxLength={1500}
                 aria-invalid={errors.details ? true : undefined}
                 className={`block w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-800 border rounded-lg shadow-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-all duration-200 focus:outline-none focus:ring-2 ${
@@ -302,11 +302,11 @@ export function SuggestionsPage() {
 
             <div className="space-y-1.5">
               <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                Join the LASUEDPLUG Updates Group
+                Join the Epe Market Plug Updates Group
               </h2>
               <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                Get instant announcements whenever new features launch, campus categories
-                expand, or community updates drop on LASUEDPLUG.
+                Get instant announcements whenever new features launch, categories
+                expand, or community updates drop on Epe Market Plug.
               </p>
             </div>
 

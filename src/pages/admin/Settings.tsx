@@ -77,7 +77,7 @@ export function AdminSettings() {
   return (
     <AdminLayout
       title="Platform Settings"
-      subtitle="Control global platform availability and maintenance mode across LASUEDPLUG."
+      subtitle="Control global platform availability and maintenance mode across Epe Market Plug."
     >
       <div className="space-y-6">
         <Card hoverable={false} className="space-y-5">
@@ -165,7 +165,7 @@ export function AdminSettings() {
             <p className="leading-relaxed">
               {maintenanceMode
                 ? 'Maintenance Mode is currently ON. Non-admin users cannot browse listings or submit forms until you switch this back off.'
-                : 'LASUEDPLUG is currently open to all students, marketers, and visitors.'}
+                : 'Epe Market Plug is currently open to all students, marketers, and visitors.'}
             </p>
           </div>
         </Card>

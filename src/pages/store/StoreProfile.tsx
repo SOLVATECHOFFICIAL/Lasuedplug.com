@@ -5,6 +5,7 @@ import {
   Clock,
   ExternalLink,
   Flag,
+  GraduationCap,
   MapPin,
   MessageCircle,
   PackageOpen,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { getSchoolDisplayLabel } from '../../lib/academicData';
 import { getUserAvatarUrl, isMarketerProfile } from '../../lib/authHelpers';
 import { formatNigerianWhatsAppDigits } from '../../lib/marketplaceHelpers';
 import { verifyStoreProfileOnServer } from '../../lib/backgroundSync';
@@ -363,8 +365,8 @@ export function StoreProfile() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <SeoHead
           title="Store Not Found"
-          ogTitle="Store Not Found — LASUEDPLUG"
-          description="This campus storefront may have been removed or is awaiting admin approval."
+          ogTitle="Store Not Found — Epe Market Plug"
+          description="This storefront may have been removed or is awaiting admin approval."
         />
         <EmptyState
           icon={StoreIcon}
@@ -388,6 +390,9 @@ export function StoreProfile() {
   const isMarketerOwner = isMarketerProfile(
     ownerProfile || store.ownerSnapshot
   );
+  const ownerSchoolLabel = getSchoolDisplayLabel(
+    ownerProfile?.campus || store.ownerSnapshot?.campus
+  );
   const openingHours =
     store.openingHours?.trim() || ownerProfile?.openingHours?.trim() || '';
   const hasGps =
@@ -395,7 +400,7 @@ export function StoreProfile() {
   const whatsappDigits = formatNigerianWhatsAppDigits(store.whatsappNumber || '');
   const whatsappHref = whatsappDigits
     ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
-        `Hello ${store.name}, I found your storefront on LASUEDPLUG.`
+        `Hello ${store.name}, I found your storefront on Epe Market Plug.`
       )}`
     : '';
   const isOwner = Boolean(user?.uid && user.uid === store.ownerId);
@@ -425,7 +430,7 @@ export function StoreProfile() {
         ogTitle={store.name}
         description={
           store.description?.trim() ||
-          `${store.category || 'Campus Store'} by ${ownerName} on LASUEDPLUG.`
+          `${store.category || 'Campus Store'} by ${ownerName} on Epe Market Plug.`
         }
       />
       <div className="flex items-center justify-between gap-3">
@@ -534,8 +539,15 @@ export function StoreProfile() {
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                 <span className="inline-flex items-center gap-1.5">
                   <MapPin className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" />
-                  <span>{store.locationName || 'LASUED Campus'}</span>
+                  <span>{store.locationName || 'Epe Community'}</span>
                 </span>
+
+                {ownerSchoolLabel && (
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                    <GraduationCap className="w-4 h-4 text-primary-500 dark:text-blue-400 shrink-0" />
+                    <span>{ownerSchoolLabel}</span>
+                  </span>
+                )}
 
                 {openingHours && (
                   <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
@@ -653,7 +665,11 @@ export function StoreProfile() {
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
             {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
+              <ProductCard
+                key={product.id}
+                product={product}
+                sellerSchool={ownerProfile?.campus || store.ownerSnapshot?.campus}
+              />
             ))}
           </div>
         )}

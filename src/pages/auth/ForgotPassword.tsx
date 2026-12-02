@@ -63,7 +63,7 @@ export function ForgotPasswordPage() {
     <div className="max-w-md mx-auto px-4 py-10 sm:py-14">
       <SeoHead
         title="Reset Password"
-        description="Reset your LASUEDPLUG account password via email."
+        description="Reset your Epe Market Plug account password via email."
         noIndex
       />
       <Card hoverable={false} className="p-6 sm:p-8 space-y-6">

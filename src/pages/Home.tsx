@@ -12,27 +12,28 @@ import {
   ArrowDown,
   ArrowRight,
   Award,
-  Building2,
-  CheckCircle2,
   Clock,
   Flame,
-  Laptop,
-  Lightbulb,
   Loader2,
-  MessageCircle,
   RefreshCw,
-  Scissors,
-  Search,
   SearchX,
   ShieldCheck,
   ShoppingBag,
-  Users,
-  Wrench,
-  X,
 } from 'lucide-react';
-import { SITE_TAGLINE, UPDATES_WHATSAPP_GROUP_LINK } from '../lib/constants';
+import { useAuth } from '../contexts/AuthContext';
+import { SITE_TAGLINE } from '../lib/constants';
 import { compactMixedFeedForCache } from '../lib/firestoreQueryCache';
 import { getHomeMixedFeed, getHomeMixedFeedDelta, primeMixedFeedEntities } from '../lib/homeService';
+import {
+  MARKETPLACE_PRICE_RANGES,
+  MarketplacePriceRange,
+} from '../lib/marketplaceHelpers';
+import {
+  getSavedListings,
+  SAVED_LISTINGS_EVENT,
+  SavedListingItem,
+} from '../lib/savedListings';
+import { useSellerSchools } from '../lib/useSellerSchools';
 import {
   fetchHomeTrendingProductsFromServer,
   reconcileHomeMixedFeed,
@@ -53,6 +54,7 @@ import { useBackgroundSync } from '../lib/useBackgroundSync';
 import { getTrendingItems } from '../lib/trendingService';
 import {
   applyTwoHourTrendingShuffle,
+  buildContinuousHomeFeed,
   filterMixedFeedItems,
   HomeSortMode,
   MixedFeedItem,
@@ -68,70 +70,20 @@ import {
   getSavedRouteViewState,
   saveRouteViewState,
 } from '../lib/feedScrollState';
-import { Card } from '../components/ui/Card';
-import { Button } from '../components/ui/Button';
 import { CardSkeleton } from '../components/feedback/Loading';
 import { EmptyState } from '../components/feedback/EmptyState';
 import { ErrorState } from '../components/feedback/ErrorState';
+import { HeroShowcaseSlider } from '../components/home/HeroShowcaseSlider';
+import { VerifiedShopsSlider } from '../components/home/VerifiedShopsSlider';
 import { MixedFeedCard } from '../components/marketplace/MixedFeedCard';
 import { RecentlyViewedRow } from '../components/marketplace/RecentlyViewedRow';
+import { SavedListingsRow } from '../components/marketplace/SavedListingsRow';
+import { SchoolFilterSelect } from '../components/marketplace/SchoolFilterSelect';
+import { SortByMySchoolButton } from '../components/marketplace/SortByMySchoolButton';
 import { SeoHead } from '../components/seo/SeoHead';
 
 const PAGE_BATCH_SIZE = 12;
 const PULL_REFRESH_THRESHOLD_PX = 64;
-
-const CATEGORIES = [
-  {
-    title: 'Marketplace',
-    description:
-      'Textbooks, electronics, and dorm items from students nearby.',
-    path: '/marketplace',
-    icon: ShoppingBag,
-    iconBg: 'bg-primary-50 dark:bg-primary-900/40 text-primary-500 dark:text-primary-300',
-  },
-  {
-    title: 'Services',
-    description:
-      'Campus stores, tutoring, repairs, printing, and student skills.',
-    path: '/services',
-    icon: Wrench,
-    iconBg: 'bg-orange-50 dark:bg-orange-950/50 text-accent-500 dark:text-orange-400',
-  },
-  {
-    title: 'Accommodation',
-    description:
-      'Verified off-campus lodges, self-cons, and hostels around Epe.',
-    path: '/accommodation',
-    icon: Building2,
-    iconBg: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400',
-  },
-  {
-    title: 'Roommates',
-    description:
-      'Connect with LASUED and LASU students to share accommodation.',
-    path: '/roommates',
-    icon: Users,
-    iconBg: 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400',
-  },
-];
-
-const TRUST_BULLETS = [
-  {
-    title: 'Verified Student Profiles',
-    description:
-      'Identity verification badges help you recognize authentic LASUED, LASU, and Epe community members.',
-  },
-  {
-    title: 'Admin-Approved Listings',
-    description:
-      'Every product, service, and accommodation listing goes through moderation before appearing publicly.',
-  },
-  {
-    title: 'Secure Campus Connections',
-    description:
-      'Connect directly with peers on campus and confirm every item in person before transferring funds.',
-  },
-];
 
 const SORT_TABS: Array<{
   id: HomeSortMode;
@@ -150,44 +102,20 @@ const TYPE_FILTERS: Array<{ id: MixedFeedType | 'all'; label: string }> = [
   { id: 'accommodation', label: 'Rooms' },
 ];
 
-const HERO_GLASS_CARDS = [
-  {
-    title: 'Find a Roommate',
-    subtitle: 'Split rent safely around Epe',
-    to: '/roommates',
-    icon: Users,
-    iconTint:
-      'bg-blue-100/90 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300',
-    offsetClass: 'md:-translate-y-1',
-  },
-  {
-    title: 'Buy a Laptop',
-    subtitle: 'Verified student tech deals',
-    to: '/marketplace?q=laptop',
-    icon: Laptop,
-    iconTint:
-      'bg-orange-100/90 text-orange-700 dark:bg-orange-950/80 dark:text-orange-300',
-    offsetClass: 'md:translate-y-1.5',
-  },
-  {
-    title: 'Hire a Barber',
-    subtitle: 'Trusted campus skills & pros',
-    to: '/services?q=barber',
-    icon: Scissors,
-    iconTint:
-      'bg-emerald-100/90 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300',
-    offsetClass: 'md:-translate-y-0.5',
-  },
-] as const;
-
 interface HomeViewState {
   sortMode: HomeSortMode;
   typeFilter: MixedFeedType | 'all';
+  schoolFilter?: string;
+  priceRange?: MarketplacePriceRange;
   verifiedOnly: boolean;
+  sortByMySchool?: boolean;
   visibleCount: number;
 }
 
 export function Home() {
+  const { user, profile } = useAuth();
+  const userSchool =
+    user && profile?.campus?.trim() ? profile.campus.trim() : '';
   const location = useLocation();
   const navigationType = useNavigationType();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -218,9 +146,19 @@ export function Home() {
     }
     return 'all';
   });
+  const [schoolFilter, setSchoolFilter] = useState<string>(
+    () => restoredView?.schoolFilter ?? 'all'
+  );
+  const [priceRange, setPriceRange] = useState<MarketplacePriceRange>(
+    () => restoredView?.priceRange ?? 'all'
+  );
   const [verifiedOnly, setVerifiedOnly] = useState(
     () => restoredView?.verifiedOnly ?? false
   );
+  const [sortByMySchool, setSortByMySchool] = useState(
+    () => restoredView?.sortByMySchool ?? false
+  );
+  const effectiveSortByMySchool = Boolean(userSchool) && sortByMySchool;
 
   const [mixedItems, setMixedItems] = useState<MixedFeedItem[]>(
     () => getFastCache<MixedFeedItem[]>('home_mixed_feed') || []
@@ -230,6 +168,9 @@ export function Home() {
   );
   const [recentlyViewed, setRecentlyViewed] = useState<RecentlyViewedItem[]>(() =>
     getRecentlyViewed()
+  );
+  const [savedListings, setSavedListings] = useState<SavedListingItem[]>(() =>
+    getSavedListings()
   );
 
   const [loading, setLoading] = useState(
@@ -245,6 +186,9 @@ export function Home() {
   const filterDepsRef = useRef({
     activeSearch,
     verifiedOnly,
+    sortByMySchool: effectiveSortByMySchool,
+    schoolFilter,
+    priceRange,
     typeFilter,
     sortMode,
   });
@@ -253,10 +197,23 @@ export function Home() {
     saveRouteViewState<HomeViewState>(location.key, routeKey, {
       sortMode,
       typeFilter,
+      schoolFilter,
+      priceRange,
       verifiedOnly,
+      sortByMySchool,
       visibleCount,
     });
-  }, [location.key, routeKey, sortMode, typeFilter, verifiedOnly, visibleCount]);
+  }, [
+    location.key,
+    routeKey,
+    sortMode,
+    typeFilter,
+    schoolFilter,
+    priceRange,
+    verifiedOnly,
+    sortByMySchool,
+    visibleCount,
+  ]);
 
   // Pull-to-refresh & trending lazy-fetch state
   const touchStartYRef = useRef<number | null>(null);
@@ -270,18 +227,27 @@ export function Home() {
     setRecentlyViewed(getRecentlyViewed());
   }, []);
 
+  const syncSavedListings = useCallback(() => {
+    setSavedListings(getSavedListings());
+  }, []);
+
   useEffect(() => {
     syncRecentlyViewed();
-    window.addEventListener('lasuedplug:recently-viewed', syncRecentlyViewed);
+    syncSavedListings();
+    window.addEventListener('epemarketplug:recently-viewed', syncRecentlyViewed);
+    window.addEventListener(SAVED_LISTINGS_EVENT, syncSavedListings);
     window.addEventListener('storage', syncRecentlyViewed);
+    window.addEventListener('storage', syncSavedListings);
     return () => {
       window.removeEventListener(
-        'lasuedplug:recently-viewed',
+        'epemarketplug:recently-viewed',
         syncRecentlyViewed
       );
+      window.removeEventListener(SAVED_LISTINGS_EVENT, syncSavedListings);
       window.removeEventListener('storage', syncRecentlyViewed);
+      window.removeEventListener('storage', syncSavedListings);
     };
-  }, [syncRecentlyViewed]);
+  }, [syncRecentlyViewed, syncSavedListings]);
 
   useEffect(() => {
     const handleHydrated = () => {
@@ -349,7 +315,7 @@ export function Home() {
       let nextMixed: MixedFeedItem[] = cachedMixed;
 
       if (strategy === 'delta-sync' && hasCached) {
-        const { items, addedCount } = await getHomeMixedFeedDelta(cachedMixed, 20);
+        const { items, addedCount } = await getHomeMixedFeedDelta(cachedMixed, 40);
         nextMixed = items;
         if (addedCount === 0) {
           touchFastCache('home_mixed_feed');
@@ -361,7 +327,7 @@ export function Home() {
           });
         }
       } else {
-        const mixedResult = await getHomeMixedFeed(20);
+        const mixedResult = await getHomeMixedFeed(40);
         nextMixed = mixedResult;
         setMixedItems(mixedResult);
         setFastCache('home_mixed_feed', mixedResult, {
@@ -419,7 +385,7 @@ export function Home() {
         cachedMixed: mixedItemsRef.current,
         tickIndex,
         forceHeadCheck: reason === 'resume',
-        limitPerCollection: 20,
+        limitPerCollection: 40,
       });
 
       if (!result.changed) {
@@ -547,6 +513,9 @@ export function Home() {
     if (
       prev.activeSearch === activeSearch &&
       prev.verifiedOnly === verifiedOnly &&
+      prev.sortByMySchool === effectiveSortByMySchool &&
+      prev.schoolFilter === schoolFilter &&
+      prev.priceRange === priceRange &&
       prev.typeFilter === typeFilter &&
       prev.sortMode === sortMode
     ) {
@@ -555,11 +524,22 @@ export function Home() {
     filterDepsRef.current = {
       activeSearch,
       verifiedOnly,
+      sortByMySchool: effectiveSortByMySchool,
+      schoolFilter,
+      priceRange,
       typeFilter,
       sortMode,
     };
     setVisibleCount(PAGE_BATCH_SIZE);
-  }, [activeSearch, verifiedOnly, typeFilter, sortMode]);
+  }, [
+    activeSearch,
+    verifiedOnly,
+    effectiveSortByMySchool,
+    schoolFilter,
+    priceRange,
+    typeFilter,
+    sortMode,
+  ]);
 
   const activeSourceList = useMemo(() => {
     if (sortMode === 'trending') {
@@ -568,40 +548,128 @@ export function Home() {
     return mixedItems;
   }, [sortMode, trendingItems, mixedItems]);
 
+  const sellerIdsForSchools = useMemo(
+    () => [
+      ...activeSourceList.map((item) => item.sellerId),
+      ...mixedItems.map((item) => item.sellerId),
+    ],
+    [activeSourceList, mixedItems]
+  );
+  const sellerSchoolsByUid = useSellerSchools(sellerIdsForSchools);
+
+  const verifiedShopHighlights = useMemo(() => {
+    const shopItems = mixedItems.filter(
+      (item) => item._type === 'store' || item._type === 'service'
+    );
+    const verifiedFirst = [
+      ...shopItems.filter((item) => item.isVerified),
+      ...shopItems.filter((item) => !item.isVerified),
+    ];
+    return verifiedFirst.slice(0, 10).map((item) => {
+      const liveSchool = sellerSchoolsByUid[item.sellerId];
+      return liveSchool && item.sellerSchool !== liveSchool
+        ? { ...item, sellerSchool: liveSchool }
+        : item;
+    });
+  }, [mixedItems, sellerSchoolsByUid]);
+
   const processedFeed = useMemo(() => {
     const filtered = filterMixedFeedItems(activeSourceList, {
       verifiedOnly,
       searchQuery: activeSearch,
       typeFilter,
+      schoolFilter,
+      sellerSchoolsByUid,
+      priceRange,
     });
-    return sortMixedFeedItems(filtered, sortMode);
-  }, [activeSourceList, verifiedOnly, activeSearch, typeFilter, sortMode]);
+    return sortMixedFeedItems(filtered, sortMode, {
+      sortByMySchool: effectiveSortByMySchool,
+      userSchool,
+      sellerSchoolsByUid,
+    });
+  }, [
+    activeSourceList,
+    verifiedOnly,
+    activeSearch,
+    typeFilter,
+    schoolFilter,
+    priceRange,
+    sortMode,
+    effectiveSortByMySchool,
+    userSchool,
+    sellerSchoolsByUid,
+  ]);
+
+  const allowEndlessLoop = !activeSearch && processedFeed.length > 0;
 
   const displayedFeed = useMemo(
-    () => processedFeed.slice(0, visibleCount),
-    [processedFeed, visibleCount]
+    () =>
+      buildContinuousHomeFeed(processedFeed, visibleCount, {
+        sellerSchoolsByUid,
+        allowLoop: allowEndlessLoop,
+      }),
+    [processedFeed, visibleCount, sellerSchoolsByUid, allowEndlessLoop]
   );
 
-  const hasMore = visibleCount < processedFeed.length;
+  const hasMore =
+    !loading &&
+    processedFeed.length > 0 &&
+    (allowEndlessLoop || visibleCount < processedFeed.length);
+
+  const loadCooldownRef = useRef(false);
+
+  const appendNextBatch = useCallback(() => {
+    if (loadCooldownRef.current) return;
+    loadCooldownRef.current = true;
+    setVisibleCount((prev) => {
+      const next = prev + PAGE_BATCH_SIZE;
+      return allowEndlessLoop ? next : Math.min(processedFeed.length, next);
+    });
+    window.setTimeout(() => {
+      loadCooldownRef.current = false;
+    }, 90);
+  }, [allowEndlessLoop, processedFeed.length]);
 
   useEffect(() => {
     const node = sentinelRef.current;
     if (!node || !hasMore || loading) return;
 
+    const maybeAppendIfNearBottom = () => {
+      const rect = node.getBoundingClientRect();
+      if (rect.top <= window.innerHeight + 800) {
+        appendNextBatch();
+      }
+    };
+
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setVisibleCount((prev) =>
-            Math.min(processedFeed.length, prev + PAGE_BATCH_SIZE)
-          );
+          appendNextBatch();
         }
       },
-      { rootMargin: '240px 0px' }
+      { rootMargin: '800px 0px' }
     );
 
     observer.observe(node);
-    return () => observer.disconnect();
-  }, [hasMore, loading, processedFeed.length]);
+
+    let rafId: number | null = null;
+    const handleScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        maybeAppendIfNearBottom();
+      });
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', handleScroll);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [hasMore, loading, appendNextBatch, visibleCount]);
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -666,7 +734,7 @@ export function Home() {
       onTouchEnd={handleTouchEnd}
     >
       <SeoHead
-        title="LASUEDPLUG — The Official LASUED & Epe Campus Marketplace"
+        title="Epe Market Plug — The Official Epe Marketplace"
         description={SITE_TAGLINE}
       />
       {/* Pull-to-Refresh Indicator */}
@@ -695,190 +763,42 @@ export function Home() {
         </div>
       )}
 
-      {/* Hero Section — Warm & Welcoming Consumer Experience */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-blue-50 via-amber-50/45 to-orange-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 border-b border-orange-100/80 dark:border-slate-800">
-        {/* Soft Ambient Warm Blobs */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-orange-200/40 dark:bg-orange-500/10 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-20 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-blue-200/40 dark:bg-blue-500/10 blur-3xl"
-        />
+      {/* Corporate 3-Slide Hero Showcase with Integrated Search */}
+      <HeroShowcaseSlider
+        searchQuery={searchQuery}
+        activeSearch={activeSearch}
+        onSearchQueryChange={setSearchQuery}
+        onSearchSubmit={handleSearchSubmit}
+        onClearSearch={handleClearHomeSearch}
+      />
 
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-8">
-          <div className="max-w-3xl mx-auto text-center space-y-5">
-            <h1 className="text-3xl sm:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
-              Discover Your Campus Marketplace
-            </h1>
-            <p className="text-base sm:text-lg text-slate-700 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed">
-              {SITE_TAGLINE} — built for LASUED students, LASU students, and the
-              Epe community.
-            </p>
-
-            <form
-              onSubmit={handleSearchSubmit}
-              role="search"
-              aria-label="Search campus marketplace, services, stores, and accommodation"
-              className="max-w-2xl mx-auto pt-1"
-            >
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-2 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-sm hover:shadow-md focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500 transition-all duration-200">
-                <div className="flex items-center gap-2.5 flex-1 px-2.5">
-                  <Search className="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0" />
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setSearchQuery(next);
-                      if (!next.trim() && activeSearch) {
-                        handleClearHomeSearch();
-                      }
-                    }}
-                    placeholder="Search items, services, or hostels..."
-                    aria-label="Search products, services, stores, or accommodation"
-                    className="w-full py-2 text-sm text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 bg-transparent focus:outline-none"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={handleClearHomeSearch}
-                      aria-label="Clear search"
-                      className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="md"
-                  className="sm:px-6 rounded-xl"
-                >
-                  Search
-                </Button>
-              </div>
-            </form>
-
-            {activeSearch && (
-              <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-slate-700 dark:text-slate-300">
-                <span>
-                  Showing matching results for &ldquo;{activeSearch}&rdquo;.
-                </span>
-                <button
-                  type="button"
-                  onClick={handleClearHomeSearch}
-                  className="font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
-                >
-                  Clear Search
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* 3 Floating Glassmorphism Lifestyle Cards */}
-          <div
-            aria-label="Popular campus shortcuts"
-            className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-5 max-w-4xl mx-auto pt-1"
-          >
-            {HERO_GLASS_CARDS.map((card) => {
-              const CardIcon = card.icon;
-              return (
-                <Link
-                  key={card.title}
-                  to={card.to}
-                  data-testid="hero-glass-card"
-                  className={`group flex items-center gap-3.5 p-4 rounded-2xl bg-white/75 dark:bg-slate-800/70 backdrop-blur-md border border-white/90 dark:border-slate-700/80 shadow-sm hover:shadow-md md:hover:-translate-y-1 transition-all duration-200 ${card.offsetClass}`}
-                >
-                  <div
-                    className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${card.iconTint}`}
-                  >
-                    <CardIcon className="w-5 h-5" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0 flex-1 text-left">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors truncate">
-                      {card.title}
-                    </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
-                      {card.subtitle}
-                    </p>
-                  </div>
-                  <ArrowRight
-                    className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all shrink-0"
-                    aria-hidden="true"
-                  />
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+      {/* Saved Bookmarks Shortlist (Local browser persistence for guests & buyers) */}
+      <SavedListingsRow items={savedListings} />
 
       {/* Recently Viewed Row ("Jump Back In") */}
       <RecentlyViewedRow items={recentlyViewed} />
 
-      {/* Category Quick Browse Grid */}
-      {!activeSearch && (
-        <section className="max-w-7xl w-full mx-auto px-3.5 sm:px-6 pt-8 pb-4 space-y-5">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-              Browse by Category
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-              Everything students need across campus life in one place.
-            </p>
-          </div>
+      {/* Verified Epe Shops & Services Horizontal Sliding Spotlight */}
+      {!activeSearch && <VerifiedShopsSlider items={verifiedShopHighlights} />}
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
-            {CATEGORIES.map((category) => {
-              const Icon = category.icon;
-              return (
-                <Link key={category.path} to={category.path} className="group block h-full">
-                  <Card className="h-full flex flex-col justify-between space-y-3 p-4 sm:p-5 group-hover:border-primary-100 dark:group-hover:border-primary-800">
-                    <div className="space-y-3">
-                      <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center ${category.iconBg}`}
-                      >
-                        <Icon className="w-5 h-5" />
-                      </div>
-                      <div className="space-y-1">
-                        <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-200 flex items-center justify-between gap-2">
-                          <span>{category.title}</span>
-                          <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all duration-200 shrink-0" />
-                        </h3>
-                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">
-                          {category.description}
-                        </p>
-                      </div>
-                    </div>
-                  </Card>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Mixed Campus Feed with Sort Tabs, Verified Filter & Infinite Scroll */}
+      {/* Mixed Campus Feed with Sort Tabs, School Filter, Budget Filter & Infinite Scroll */}
       <section
         aria-label="Campus mixed feed"
-        className="max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-8 space-y-5"
+        className="max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-8 pb-20 md:pb-12 space-y-5"
       >
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1">
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               {sortMode === 'trending'
-                ? 'Trending Around Campus'
+                ? 'Trending Around Epe'
                 : sortMode === 'top_rated'
                   ? 'Top Rated Sellers & Stores'
-                  : 'Campus Feed'}
+                  : 'Explore Listings'}
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400">
               {sortMode === 'trending'
                 ? 'Hot items and services rotated automatically every 2 hours.'
-                : 'Latest items, campus services, stores, and rooms.'}
+                : 'Live items, campus services, stores, and rooms across Epe Marketplace.'}
             </p>
           </div>
 
@@ -897,16 +817,16 @@ export function Home() {
             </button>
             <Link
               to="/marketplace"
-              className="text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 inline-flex items-center gap-1 px-2 py-2 whitespace-nowrap shrink-0"
+              className="text-xs sm:text-sm font-semibold text-brand-blue dark:text-blue-400 hover:text-primary-700 dark:hover:text-blue-300 inline-flex items-center gap-1 px-2 py-2 whitespace-nowrap shrink-0"
             >
               Explore Marketplace <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         </div>
 
-        {/* Sort Tabs, Type Filter & Verified Checkbox Toolbar */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 rounded-2xl p-3 sm:p-4 shadow-sm hover:shadow-md transition-shadow duration-200 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {/* Sort Tabs, School Filter, Budget Filter & Verified Checkbox Toolbar */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 rounded-2xl p-3 sm:p-4 shadow-sm space-y-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             {/* Sort Tabs */}
             <div
               role="tablist"
@@ -923,7 +843,7 @@ export function Home() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => void handleSortTabChange(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-150 ${
                       active
                         ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -933,10 +853,10 @@ export function Home() {
                       className={`w-3.5 h-3.5 ${
                         active
                           ? tab.id === 'trending'
-                            ? 'text-orange-500'
+                            ? 'text-brand-orange'
                             : tab.id === 'top_rated'
                               ? 'text-amber-500'
-                              : 'text-blue-600 dark:text-blue-400'
+                              : 'text-brand-blue dark:text-blue-400'
                           : 'text-slate-400'
                       }`}
                       aria-hidden="true"
@@ -947,46 +867,91 @@ export function Home() {
               })}
             </div>
 
-            {/* Verified Filter Checkbox */}
-            <label className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none py-1">
-              <input
-                type="checkbox"
-                checked={verifiedOnly}
-                onChange={(e) => setVerifiedOnly(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 dark:bg-slate-800 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+              {/* Public School Filter (Available for Everyone / Unregistered Buyers) */}
+              <SchoolFilterSelect
+                id="home-school-filter"
+                value={schoolFilter}
+                onChange={setSchoolFilter}
+                hideLabel
+                className="w-full sm:w-52"
               />
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                <span>Only show Verified Sellers</span>
-              </span>
-            </label>
+
+              {userSchool && (
+                <SortByMySchoolButton
+                  school={userSchool}
+                  active={effectiveSortByMySchool}
+                  onToggle={() => setSortByMySchool((prev) => !prev)}
+                />
+              )}
+
+              {/* Verified Filter Checkbox */}
+              <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none py-1">
+                <input
+                  type="checkbox"
+                  checked={verifiedOnly}
+                  onChange={(e) => setVerifiedOnly(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 dark:bg-slate-800 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                />
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                  <span>Verified Sellers</span>
+                </span>
+              </label>
+            </div>
           </div>
 
-          {/* Content Type Filter Row */}
-          <div className="flex items-center justify-between gap-3 flex-wrap pt-2 border-t border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
-              {TYPE_FILTERS.map((opt) => {
-                const active = typeFilter === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setTypeFilter(opt.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
-                      active
-                        ? 'bg-primary-500 text-white border-primary-500'
-                        : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
+          {/* Content Type + Budget Filter Row */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
+                {TYPE_FILTERS.map((opt) => {
+                  const active = typeFilter === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setTypeFilter(opt.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                        active
+                          ? 'bg-brand-blue text-white border-brand-blue'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <span aria-hidden="true" className="hidden sm:inline text-slate-300 dark:text-slate-700">
+                |
+              </span>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
+                {MARKETPLACE_PRICE_RANGES.map((opt) => {
+                  const active = priceRange === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setPriceRange(opt.value)}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors ${
+                        active
+                          ? 'bg-brand-orange text-white border-brand-orange font-semibold'
+                          : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {!isFeedSkeletonVisible && (
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                Showing {displayedFeed.length} of {processedFeed.length}{' '}
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                {processedFeed.length}{' '}
                 {processedFeed.length === 1 ? 'listing' : 'listings'}
               </p>
             )}
@@ -1008,9 +973,21 @@ export function Home() {
           <ErrorState message={error} onRetry={() => void loadFeeds(false)} />
         ) : processedFeed.length === 0 ? (
           <EmptyState
-            icon={activeSearch || verifiedOnly ? SearchX : ShoppingBag}
+            icon={
+              activeSearch ||
+              verifiedOnly ||
+              typeFilter !== 'all' ||
+              schoolFilter !== 'all' ||
+              priceRange !== 'all'
+                ? SearchX
+                : ShoppingBag
+            }
             title={
-              activeSearch || verifiedOnly || typeFilter !== 'all'
+              activeSearch ||
+              verifiedOnly ||
+              typeFilter !== 'all' ||
+              schoolFilter !== 'all' ||
+              priceRange !== 'all'
                 ? 'No matching listings found'
                 : 'Nothing here yet'
             }
@@ -1019,24 +996,40 @@ export function Home() {
                 ? 'No listings from verified sellers matched your current filter. Try turning off the Verified filter.'
                 : activeSearch
                   ? `No listings matched "${activeSearch}".`
-                  : 'Be the first to post a product, service, store, or room on LASUEDPLUG.'
+                  : schoolFilter !== 'all' || priceRange !== 'all'
+                    ? 'Try widening your school or budget filter to view more Epe listings.'
+                    : 'Be the first to post a product, service, store, or room on Epe Market Plug.'
             }
             actionLabel={
-              activeSearch || verifiedOnly || typeFilter !== 'all'
+              activeSearch ||
+              verifiedOnly ||
+              typeFilter !== 'all' ||
+              schoolFilter !== 'all' ||
+              priceRange !== 'all'
                 ? 'Reset Feed Filters'
                 : 'Post a Listing'
             }
             onAction={
-              activeSearch || verifiedOnly || typeFilter !== 'all'
+              activeSearch ||
+              verifiedOnly ||
+              typeFilter !== 'all' ||
+              schoolFilter !== 'all' ||
+              priceRange !== 'all'
                 ? () => {
                     setVerifiedOnly(false);
                     setTypeFilter('all');
+                    setSchoolFilter('all');
+                    setPriceRange('all');
                     handleClearHomeSearch();
                   }
                 : undefined
             }
             actionTo={
-              activeSearch || verifiedOnly || typeFilter !== 'all'
+              activeSearch ||
+              verifiedOnly ||
+              typeFilter !== 'all' ||
+              schoolFilter !== 'all' ||
+              priceRange !== 'all'
                 ? undefined
                 : '/marketplace/create'
             }
@@ -1044,113 +1037,28 @@ export function Home() {
         ) : (
           <div className="space-y-6">
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
-              {displayedFeed.map((item, index) => (
+              {displayedFeed.map((entry, index) => (
                 <MixedFeedCard
-                  key={`${item._type}-${item.id}`}
-                  item={item}
+                  key={entry.renderKey}
+                  item={entry.item}
                   priority={index < 4}
                 />
               ))}
             </div>
 
-            {/* Infinite Scroll Sentinel */}
+            {/* Endless Scroll Sentinel */}
             {hasMore && (
               <div
                 ref={sentinelRef}
-                className="flex flex-col items-center justify-center gap-3 py-4"
+                aria-hidden="true"
+                className="flex items-center justify-center gap-2 py-6 text-xs font-medium text-slate-400 dark:text-slate-500"
               >
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setVisibleCount((prev) =>
-                      Math.min(processedFeed.length, prev + PAGE_BATCH_SIZE)
-                    )
-                  }
-                >
-                  Load more ({processedFeed.length - displayedFeed.length} remaining)
-                </Button>
+                <Loader2 className="w-4 h-4 animate-spin text-brand-blue" />
+                <span>Loading more listings...</span>
               </div>
             )}
           </div>
         )}
-      </section>
-
-      {/* Safety & Community Rules Section */}
-      <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6 pb-16">
-        <div className="bg-brand-navy text-white rounded-2xl p-8 sm:p-12 shadow-md space-y-8">
-          <div className="max-w-2xl space-y-2">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary-100">
-              <ShieldCheck className="w-4 h-4 text-accent-500" />
-              <span>Safety &amp; Community Rules</span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-              Built on Trust
-            </h2>
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-              Always inspect items carefully in person and meet in public, well-lit campus
-              locations such as faculty courtyards, main gates, or student lounges before
-              completing any transaction.
-            </p>
-          </div>
-
-          <ul className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {TRUST_BULLETS.map((bullet) => (
-              <li
-                key={bullet.title}
-                className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-2"
-              >
-                <div className="flex items-center gap-2 font-semibold text-white">
-                  <CheckCircle2 className="w-5 h-5 text-accent-500 shrink-0" />
-                  <span>{bullet.title}</span>
-                </div>
-                <p className="text-sm text-slate-300 leading-relaxed">
-                  {bullet.description}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {/* Community Suggestions & Updates Group Callout */}
-        <div
-          aria-label="Suggestions and updates"
-          className="mt-6 rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm hover:shadow-md transition-shadow duration-200 flex flex-col lg:flex-row lg:items-center justify-between gap-5"
-        >
-          <div className="flex items-start gap-4 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-primary-50 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
-              <Lightbulb className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div className="space-y-1 min-w-0">
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-                Help Shape What We Add Next
-              </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
-                Want a new feature on LASUEDPLUG? Send us a suggestion or join our
-                WhatsApp group to get new app &amp; site updates first.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
-            <Link to="/suggestions" className="w-full sm:w-auto">
-              <Button variant="primary" size="md" fullWidth className="sm:w-auto">
-                <Lightbulb className="w-4 h-4" />
-                <span>Suggest a Feature</span>
-              </Button>
-            </Link>
-            <a
-              href={UPDATES_WHATSAPP_GROUP_LINK}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
-            >
-              <MessageCircle className="w-4 h-4 shrink-0" />
-              <span>Join Updates Group</span>
-            </a>
-          </div>
-        </div>
       </section>
     </div>
   );

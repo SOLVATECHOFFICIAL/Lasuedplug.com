@@ -89,7 +89,8 @@ export interface AuthContextValue {
     email: string,
     password: string,
     fullName?: string,
-    accountType?: AccountType
+    accountType?: AccountType,
+    campus?: string
   ) => Promise<SignUpResult>;
   signIn: (email: string, password: string) => Promise<{ emailVerified: boolean }>;
   signOut: () => Promise<void>;
@@ -324,13 +325,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: string,
       password: string,
       fullName?: string,
-      accountType: AccountType = 'student'
+      accountType: AccountType = 'student',
+      campus?: string
     ): Promise<SignUpResult> => {
       if (!auth || !db) {
         throw new Error('Firebase is not configured. Check .env.local.');
       }
       const trimmedEmail = email.trim().toLowerCase();
       const trimmedName = fullName?.trim() || '';
+      const trimmedCampus = campus?.trim() || '';
 
       const emailIsBanned = await isEmailBannedInFirestore(trimmedEmail);
       if (emailIsBanned) {
@@ -352,6 +355,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email: credential.user.email || trimmedEmail,
           fullName: trimmedName,
           accountType,
+          campus: trimmedCampus,
           timestamp: serverTimestamp(),
         });
         await setDoc(doc(db, 'users', credential.user.uid), newProfile);
@@ -399,21 +403,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 email: existingCred.user.email || trimmedEmail,
                 fullName: trimmedName || existingCred.user.displayName || '',
                 accountType,
+                campus: trimmedCampus,
                 timestamp: serverTimestamp(),
               });
               await setDoc(userRef, recoveredProfile);
               setProfile(recoveredProfile);
             } else {
               const existingData = existingSnap.data() as Partial<UserProfile>;
+              const resumePatch: Record<string, unknown> = {};
               if (trimmedName && !existingData.fullName) {
-                await setDoc(
-                  userRef,
-                  {
-                    fullName: trimmedName,
-                    updatedAt: serverTimestamp(),
-                  },
-                  { merge: true }
-                );
+                resumePatch.fullName = trimmedName;
+              }
+              if (trimmedCampus && !existingData.campus) {
+                resumePatch.campus = trimmedCampus;
+              }
+              if (Object.keys(resumePatch).length > 0) {
+                resumePatch.updatedAt = serverTimestamp();
+                await setDoc(userRef, resumePatch, { merge: true });
               }
             }
             setIsEmailVerified(false);
@@ -681,6 +687,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       };
 
       if (effectiveAccountType === 'business') {
+        if (!isAcademicFieldLocked(existingCampus) && nextCampus) {
+          firestoreUpdates.campus = nextCampus;
+          localUpdates.campus = nextCampus;
+        }
         const marketerLocked = areMarketerProfileFieldsLocked(profile);
         if (marketerLocked && profile) {
           const existingOnlineOnly = profile.isOnlineOnly === true;
@@ -817,6 +827,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setFastCache(`user_profile:${user.uid}`, nextProfile);
           }
         }
+        invalidateFastCache(`user_trust_v2:${user.uid}`);
+        invalidateFastCache(`user_trust:${user.uid}`);
+        invalidateFastCache(`seller_public_user:${user.uid}`);
       } catch (err) {
         throw new Error(formatFirebaseAuthError(err));
       }

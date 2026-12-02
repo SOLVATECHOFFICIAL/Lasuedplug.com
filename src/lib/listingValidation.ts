@@ -236,7 +236,7 @@ export function validateAccommodationCreateInput(
   }
 
   if (!input.generalLocation.trim()) {
-    return 'Please enter a public general area (e.g., Near LASUED Gate).';
+    return 'Please enter a public general area (e.g., Epe Main Market or Near School Gate).';
   }
 
   if (!input.exactAddress.trim()) {
@@ -372,7 +372,7 @@ export function validateStoreCreateInput(
 
   if (!input.locationName.trim()) {
     errors.locationName =
-      'Physical store address is required (e.g. Shop 4, LASUED Main Gate).';
+      'Physical store address is required (e.g. Shop 4, Epe Main Market).';
   }
 
   if (!isValidGpsCoordinates(input.latitude, input.longitude)) {

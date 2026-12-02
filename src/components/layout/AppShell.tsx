@@ -1,17 +1,20 @@
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigationType } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { AlertTriangle, Wrench } from 'lucide-react';
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
 import { MobileNav } from './MobileNav';
-import { InstallPWA } from './InstallPWA';
 import { useAuth } from '../../contexts/AuthContext';
 import { isAuthorizedAdminSession, isUserAdmin } from '../../lib/adminHelpers';
 import {
   buildRouteKey,
+  getColdResumeRoute,
   getSavedRouteScroll,
   getScrollActionForNavigation,
+  hasSavedFeedStateForRoute,
+  isPrimaryFeedPath,
   recordInAppRoute,
+  saveLastActiveRoute,
   saveRouteScroll,
 } from '../../lib/feedScrollState';
 import { shouldShowMaintenanceScreen } from '../../lib/platformSettingsHelpers';
@@ -24,6 +27,7 @@ interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const { user, profile, loading, isProfileComplete, isSuspended } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const navigationType = useNavigationType();
   const [maintenanceMode, setMaintenanceMode] = useState(false);
 
@@ -33,6 +37,7 @@ export function AppShell({ children }: AppShellProps) {
     routeKey: buildRouteKey(location.pathname, location.search),
   });
   const isRestoringScrollRef = useRef(false);
+  const hasAttemptedColdResumeRef = useRef(false);
 
   currentLocationRef.current = {
     key: location.key,
@@ -54,6 +59,36 @@ export function AppShell({ children }: AppShellProps) {
     });
     return () => unsubscribe();
   }, []);
+
+  // Cold-start resume: when launching cleanly on '/' at idx === 0, resume the user's last active deep page while keeping '/' in history
+  useEffect(() => {
+    if (hasAttemptedColdResumeRef.current || typeof window === 'undefined') {
+      return;
+    }
+    hasAttemptedColdResumeRef.current = true;
+
+    const navState = location.state as { explicitNav?: boolean } | null;
+    if (navState?.explicitNav) {
+      return;
+    }
+
+    const routeKey = buildRouteKey(location.pathname, location.search);
+    const historyIdx =
+      window.history.state &&
+      typeof (window.history.state as { idx?: unknown }).idx === 'number'
+        ? (window.history.state as { idx: number }).idx
+        : 0;
+
+    if (
+      routeKey === '/' &&
+      (historyIdx === 0 || location.key === 'default')
+    ) {
+      const resumeRoute = getColdResumeRoute(routeKey);
+      if (resumeRoute) {
+        navigate(resumeRoute);
+      }
+    }
+  }, [location.key, location.pathname, location.search, location.state, navigate]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -81,13 +116,26 @@ export function AppShell({ children }: AppShellProps) {
     if (typeof window === 'undefined') return;
     const routeKey = buildRouteKey(location.pathname, location.search);
     recordInAppRoute(routeKey, navigationType);
+    saveLastActiveRoute(routeKey);
 
     const pathnameChanged = prevPathnameRef.current !== location.pathname;
     prevPathnameRef.current = location.pathname;
 
+    const navState = location.state as {
+      resetScrollToTop?: boolean;
+      freshFeed?: boolean;
+    } | null;
+
+    const shouldRestoreFeedOnReturn =
+      isPrimaryFeedPath(location.pathname) &&
+      !navState?.freshFeed &&
+      hasSavedFeedStateForRoute(location.key, routeKey);
+
     const action = getScrollActionForNavigation({
       navigationType,
       pathnameChanged,
+      shouldRestoreOnReturn: shouldRestoreFeedOnReturn,
+      explicitResetToTop: Boolean(navState?.resetScrollToTop),
     });
 
     if (action === 'none') {
@@ -112,55 +160,82 @@ export function AppShell({ children }: AppShellProps) {
     }
 
     let cancelled = false;
-    let attempts = 0;
     let rafId: number | null = null;
+    let timeoutId: number | null = null;
+    let mutationObserver: MutationObserver | null = null;
     isRestoringScrollRef.current = true;
+    const startedAt = Date.now();
 
-    const cancelRestoreOnUserInput = () => {
+    const cleanup = () => {
       cancelled = true;
       isRestoringScrollRef.current = false;
+      window.removeEventListener('wheel', cleanup);
+      window.removeEventListener('touchstart', cleanup);
+      window.removeEventListener('pointerdown', cleanup);
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId);
         rafId = null;
       }
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+        timeoutId = null;
+      }
+      if (mutationObserver) {
+        mutationObserver.disconnect();
+        mutationObserver = null;
+      }
     };
 
-    window.addEventListener('wheel', cancelRestoreOnUserInput, { passive: true, once: true });
-    window.addEventListener('touchstart', cancelRestoreOnUserInput, { passive: true, once: true });
+    window.addEventListener('wheel', cleanup, { passive: true, once: true });
+    window.addEventListener('touchstart', cleanup, { passive: true, once: true });
+    window.addEventListener('pointerdown', cleanup, { passive: true, once: true });
 
     const tryRestore = () => {
       if (cancelled) return;
-      window.scrollTo(0, savedY);
       const maxReachableY = Math.max(
         0,
         document.documentElement.scrollHeight - window.innerHeight
       );
-      const settled =
-        Math.abs(window.scrollY - savedY) <= 4 && maxReachableY >= savedY - 4;
-      attempts += 1;
+      window.scrollTo(0, Math.min(savedY, maxReachableY));
 
-      if (settled || attempts >= 24) {
-        isRestoringScrollRef.current = false;
-        window.removeEventListener('wheel', cancelRestoreOnUserInput);
-        window.removeEventListener('touchstart', cancelRestoreOnUserInput);
+      const settled =
+        maxReachableY >= savedY - 4 && Math.abs(window.scrollY - savedY) <= 4;
+
+      if (settled) {
+        cleanup();
         return;
       }
 
-      rafId = window.requestAnimationFrame(tryRestore);
-    };
-
-    tryRestore();
-
-    return () => {
-      cancelled = true;
-      isRestoringScrollRef.current = false;
-      window.removeEventListener('wheel', cancelRestoreOnUserInput);
-      window.removeEventListener('touchstart', cancelRestoreOnUserInput);
-      if (rafId !== null) {
-        window.cancelAnimationFrame(rafId);
+      if (Date.now() - startedAt < 1200) {
+        rafId = window.requestAnimationFrame(tryRestore);
+      } else {
+        cleanup();
       }
     };
-  }, [location.key, location.pathname, location.search, navigationType]);
+
+    if (typeof MutationObserver !== 'undefined' && document.body) {
+      mutationObserver = new MutationObserver(() => {
+        if (!cancelled) {
+          const maxReachableY = Math.max(
+            0,
+            document.documentElement.scrollHeight - window.innerHeight
+          );
+          if (maxReachableY >= savedY - 4) {
+            window.scrollTo(0, savedY);
+          }
+        }
+      });
+      mutationObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+      });
+    }
+
+    timeoutId = window.setTimeout(cleanup, 1250);
+    tryRestore();
+
+    return cleanup;
+  }, [location.key, location.pathname, location.search, location.state, navigationType]);
 
   const handleCaptureScrollBeforeNavigation = () => {
     if (typeof window === 'undefined') return;
@@ -188,8 +263,8 @@ export function AppShell({ children }: AppShellProps) {
                 We&apos;ll be right back
               </h1>
               <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                LASUEDPLUG is currently undergoing scheduled maintenance and updates to
-                keep the campus marketplace fast and secure. Please check back shortly.
+                Epe Market Plug is currently undergoing scheduled maintenance and updates to
+                keep Epe Marketplace fast and secure. Please check back shortly.
               </p>
             </div>
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -254,7 +329,6 @@ export function AppShell({ children }: AppShellProps) {
         )}
         <main className="flex-1 w-full pb-20 md:pb-0">{children}</main>
         <Footer />
-        <InstallPWA />
         <MobileNav />
     </div>
   );

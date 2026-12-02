@@ -8,7 +8,7 @@ export function PrivacyPage() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
       <SeoHead
         title="Privacy Policy"
-        description="How LASUEDPLUG collects, uses, and protects your personal information."
+        description="How Epe Market Plug (Epe Marketplace) collects, uses, and protects your personal information."
       />
       <header className="space-y-3">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary-600 dark:text-primary-400">
@@ -19,7 +19,7 @@ export function PrivacyPage() {
           Privacy Policy
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          How LASUEDPLUG collects, uses, and protects your personal information.
+          How Epe Market Plug (Ekpemarketplace) collects, uses, and protects your personal information.
         </p>
       </header>
 
@@ -29,7 +29,7 @@ export function PrivacyPage() {
           <span>Your Data Is Never Sold</span>
         </div>
         <p className="text-sm text-emerald-900 dark:text-emerald-200/90 leading-relaxed">
-          We respect student privacy. LASUEDPLUG never sells, rents, or trades your email
+          We respect your privacy. Epe Market Plug never sells, rents, or trades your email
           address, phone number, or verification documents to third-party advertisers,
           data brokers, or marketers.
         </p>
@@ -84,9 +84,9 @@ export function PrivacyPage() {
             3. Verification Document Access
           </h2>
           <p>
-            Student ID uploads and verification requests are restricted by strict
+            ID uploads and verification requests are restricted by strict
             database security rules so they can only be viewed by the submitting user and
-            authorized LASUEDPLUG Support during verification review. They are never
+            authorized Epe Market Plug Support during verification review. They are never
             published publicly on listings.
           </p>
         </section>
@@ -96,9 +96,9 @@ export function PrivacyPage() {
             4. Local Caching & Offline Storage
           </h2>
           <p>
-            LASUEDPLUG uses progressive web app caching and local Firestore persistence on
+            Epe Market Plug uses progressive web app caching and local Firestore persistence on
             your device so you can browse previously loaded listings quickly even with poor
-            campus network coverage.
+            mobile network coverage across Epe.
           </p>
         </section>
       </Card>

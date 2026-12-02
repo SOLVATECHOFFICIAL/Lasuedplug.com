@@ -656,6 +656,7 @@ export async function updateUserAccountStatus(
     invalidatePublicFeedCaches({ sellerId: cleanUid });
     invalidateFastCache(`seller_public_user:${cleanUid}`);
     invalidateFastCache(`user_trust:${cleanUid}`);
+    invalidateFastCache(`user_trust_v2:${cleanUid}`);
   } catch (err) {
     throw mapAdminError(err, 'Failed to update user account status.');
   }
@@ -679,6 +680,7 @@ export async function banUserAccount(uid: string): Promise<void> {
     invalidatePublicFeedCaches({ sellerId: cleanUid });
     invalidateFastCache(`seller_public_user:${cleanUid}`);
     invalidateFastCache(`user_trust:${cleanUid}`);
+    invalidateFastCache(`user_trust_v2:${cleanUid}`);
   } catch (err) {
     throw mapAdminError(err, 'Failed to ban user account.');
   }
@@ -931,6 +933,9 @@ export async function updateUserProfileAdmin(
                   [`${target.snapshotKey}.isVerified`]: Boolean(
                     input.isVerified
                   ),
+                  [`${target.snapshotKey}.campus`]: cleanCampus
+                    ? cleanCampus
+                    : deleteField(),
                   [`${target.snapshotKey}.profilePic`]: cleanProfilePic
                     ? cleanProfilePic
                     : deleteField(),
@@ -969,6 +974,7 @@ export async function updateUserProfileAdmin(
     invalidateFastCache('admin_overview');
     invalidateFastCache(`seller_public_user:${cleanUid}`);
     invalidateFastCache(`user_trust:${cleanUid}`);
+    invalidateFastCache(`user_trust_v2:${cleanUid}`);
   } catch (err) {
     throw mapAdminError(err, 'Failed to save user profile overrides.');
   }

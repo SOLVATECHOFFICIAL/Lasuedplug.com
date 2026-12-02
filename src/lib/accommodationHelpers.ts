@@ -4,6 +4,7 @@ import {
   RoommateRequest,
   RoommateRequestType,
 } from '../types';
+import { matchesSchoolFilter, matchesUserSchool } from './academicData';
 import { formatNigerianWhatsAppDigits } from './marketplaceHelpers';
 
 export const ACCOMMODATION_TYPE_OPTIONS: ReadonlyArray<{
@@ -109,6 +110,58 @@ export interface AccommodationFilters {
   type?: string;
   priceRange?: AccommodationPriceRange;
   locationQuery?: string;
+  schoolFilter?: string;
+  sortByMySchool?: boolean;
+  userSchool?: string;
+  sellerSchoolsByUid?: Record<string, string>;
+}
+
+export function prioritizeAccommodationsBySchool<
+  T extends Pick<Accommodation, 'ownerId' | 'ownerSnapshot'>
+>(
+  items: ReadonlyArray<T>,
+  userSchool?: string | null,
+  sellerSchoolsByUid?: Record<string, string>
+): T[] {
+  const cleanSchool = (userSchool || '').trim();
+  if (!cleanSchool) {
+    return [...items];
+  }
+  const matching: T[] = [];
+  const others: T[] = [];
+  for (const item of items) {
+    const sellerSchool =
+      sellerSchoolsByUid?.[item.ownerId] || item.ownerSnapshot?.campus;
+    if (matchesUserSchool(sellerSchool, cleanSchool)) {
+      matching.push(item);
+    } else {
+      others.push(item);
+    }
+  }
+  return [...matching, ...others];
+}
+
+export function prioritizeRoommatesBySchool(
+  items: ReadonlyArray<RoommateRequest>,
+  userSchool?: string | null,
+  sellerSchoolsByUid?: Record<string, string>
+): RoommateRequest[] {
+  const cleanSchool = (userSchool || '').trim();
+  if (!cleanSchool) {
+    return [...items];
+  }
+  const matching: RoommateRequest[] = [];
+  const others: RoommateRequest[] = [];
+  for (const item of items) {
+    const sellerSchool =
+      sellerSchoolsByUid?.[item.userId] || item.userSnapshot?.campus;
+    if (matchesUserSchool(sellerSchool, cleanSchool)) {
+      matching.push(item);
+    } else {
+      others.push(item);
+    }
+  }
+  return [...matching, ...others];
 }
 
 export function filterAccommodations(
@@ -163,13 +216,36 @@ export function filterAccommodations(
     });
   }
 
+  if (filters.schoolFilter?.trim() && filters.schoolFilter !== 'all') {
+    result = result.filter((item) => {
+      const ownerSchool =
+        filters.sellerSchoolsByUid?.[item.ownerId] ||
+        item.ownerSnapshot?.campus;
+      return matchesSchoolFilter(ownerSchool, filters.schoolFilter);
+    });
+  }
+
+  if (filters.sortByMySchool && filters.userSchool?.trim()) {
+    return prioritizeAccommodationsBySchool(
+      result,
+      filters.userSchool,
+      filters.sellerSchoolsByUid
+    );
+  }
+
   return result;
 }
 
 export function filterRoommateRequests(
   items: RoommateRequest[],
   typeFilter: 'all' | RoommateRequestType = 'all',
-  searchQuery = ''
+  searchQuery = '',
+  options?: {
+    schoolFilter?: string;
+    sortByMySchool?: boolean;
+    userSchool?: string;
+    sellerSchoolsByUid?: Record<string, string>;
+  }
 ): RoommateRequest[] {
   let result = items.filter(
     (item) => item.isApproved === true && item.isActive === true
@@ -195,6 +271,23 @@ export function filterRoommateRequests(
     });
   }
 
+  if (options?.schoolFilter?.trim() && options.schoolFilter !== 'all') {
+    result = result.filter((item) => {
+      const posterSchool =
+        options.sellerSchoolsByUid?.[item.userId] ||
+        item.userSnapshot?.campus;
+      return matchesSchoolFilter(posterSchool, options.schoolFilter);
+    });
+  }
+
+  if (options?.sortByMySchool && options.userSchool?.trim()) {
+    return prioritizeRoommatesBySchool(
+      result,
+      options.userSchool,
+      options.sellerSchoolsByUid
+    );
+  }
+
   return result;
 }
 
@@ -203,7 +296,7 @@ export function buildAccommodationWhatsAppUrl(
   title: string
 ): string {
   const intlNumber = formatNigerianWhatsAppDigits(whatsappNumber);
-  const message = `Hello, I saw your accommodation listing for ${title} on LASUEDPLUG. Is it still available?`;
+  const message = `Hello, I saw your accommodation listing for ${title} on Epe Market Plug. Is it still available?`;
   return `https://wa.me/${intlNumber}?text=${encodeURIComponent(message)}`;
 }
 
@@ -212,6 +305,6 @@ export function buildRoommateWhatsAppUrl(
   title: string
 ): string {
   const intlNumber = formatNigerianWhatsAppDigits(whatsappNumber);
-  const message = `Hello, I saw your roommate request "${title}" on LASUEDPLUG. I'd like to connect!`;
+  const message = `Hello, I saw your roommate request "${title}" on Epe Market Plug. I'd like to connect!`;
   return `https://wa.me/${intlNumber}?text=${encodeURIComponent(message)}`;
 }

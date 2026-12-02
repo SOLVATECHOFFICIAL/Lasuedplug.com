@@ -64,7 +64,7 @@ const NON_SHOP_SERVICE_MODES: Array<{
   {
     value: 'mobile',
     label: 'I come to you (Mobile)',
-    description: 'Home or hostel service around LASUED, LASU, and Epe.',
+    description: 'Home or hostel service across Epe campuses and communities.',
   },
 ];
 
@@ -425,9 +425,10 @@ export function MarketplaceCreate() {
         needsAiReview: false,
         createdAt: serverTimestamp(),
         sellerSnapshot: {
-          fullName: profile?.fullName || user.displayName || 'LASUEDPLUG Seller',
+          fullName: profile?.fullName || user.displayName || 'Epe Market Plug Seller',
           isVerified: Boolean(profile?.isVerified),
           accountType: resolveAccountType(profile),
+          ...(profile?.campus?.trim() ? { campus: profile.campus.trim() } : {}),
         },
       };
 
@@ -632,8 +633,8 @@ export function MarketplaceCreate() {
           Post a Listing
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          List an item for sale or offer a campus service to LASUED, LASU, and Epe
-          students.{' '}
+          List an item for sale or offer a service to Epe campuses and the
+          wider Epe community.{' '}
           {shouldAutoApproveListing(profile)
             ? 'Verified account: your listing will go live immediately.'
             : 'New listings are reviewed quickly before going live.'}
@@ -1199,8 +1200,8 @@ export function MarketplaceCreate() {
                 type="text"
                 placeholder={
                   adType === 'service'
-                    ? 'e.g. Shop 3, Opp. LASUED Main Gate'
-                    : 'e.g. Faculty of Science Block or Epe Gate'
+                    ? 'e.g. Shop 3, Epe Main Market'
+                    : 'e.g. Opposite School Gate or Epe Junction'
                 }
                 value={locationName}
                 onChange={(e) => {

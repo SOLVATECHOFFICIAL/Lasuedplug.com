@@ -83,7 +83,7 @@ export function AdminLayout({
               </div>
               <div>
                 <p className="text-sm font-bold text-slate-900 dark:text-white">Admin Console</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">LASUEDPLUG Moderation</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">Epe Market Plug Moderation</p>
               </div>
             </div>
 

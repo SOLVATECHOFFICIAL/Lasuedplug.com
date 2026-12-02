@@ -2,6 +2,7 @@ import { memo, MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Building2, MapPin, Share2 } from 'lucide-react';
 import { Accommodation } from '../../types';
+import { getSchoolShortLabel } from '../../lib/academicData';
 import {
   getAccommodationPublicLocation,
   getAccommodationRent,
@@ -15,11 +16,13 @@ import { formatNaira } from '../../lib/utils';
 import { Card } from '../ui/Card';
 import { UserAvatar } from '../ui/UserAvatar';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
+import { BookmarkButton } from './BookmarkButton';
 import { ProductImage } from './ProductImage';
 
 interface AccommodationCardProps {
   accommodation: Accommodation;
   isVerifiedOwner?: boolean;
+  sellerSchool?: string;
   priority?: boolean;
   className?: string;
 }
@@ -27,6 +30,7 @@ interface AccommodationCardProps {
 export const AccommodationCard = memo(function AccommodationCard({
   accommodation,
   isVerifiedOwner,
+  sellerSchool,
   priority = false,
   className = '',
 }: AccommodationCardProps) {
@@ -37,6 +41,9 @@ export const AccommodationCard = memo(function AccommodationCard({
     isVerifiedOwner ?? accommodation.ownerSnapshot?.isVerified
   );
   const ownerName = accommodation.ownerSnapshot?.fullName;
+  const schoolLabel = getSchoolShortLabel(
+    sellerSchool || accommodation.ownerSnapshot?.campus
+  );
 
   const handleWarmEntity = () => {
     primeAccommodationIntoCache(accommodation, { idbOnly: true });
@@ -112,22 +119,38 @@ export const AccommodationCard = memo(function AccommodationCard({
             <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
               {accommodation.title}
             </h3>
-            {(ownerName || verified || accommodation.ownerSnapshot?.profilePic) && (
-              <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 min-w-0">
+            {(ownerName ||
+              verified ||
+              accommodation.ownerSnapshot?.profilePic ||
+              schoolLabel) && (
+              <div className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 min-w-0">
                 <UserAvatar
                   uid={accommodation.ownerId}
                   src={accommodation.ownerSnapshot?.profilePic}
-                  name={ownerName || 'Campus Host'}
+                  name={ownerName || 'Property Host'}
                   size="2xs"
                 />
-                <span className="truncate">{ownerName || 'Campus Host'}</span>
+                <span className="truncate">{ownerName || 'Property Host'}</span>
                 {verified && (
                   <VerifiedBadge
                     size="xs"
                     accountType={accommodation.ownerSnapshot?.accountType}
                   />
                 )}
-              </p>
+                {schoolLabel && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-600 shrink-0">
+                      ·
+                    </span>
+                    <span
+                      className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate max-w-[100px]"
+                      title={schoolLabel}
+                    >
+                      {schoolLabel}
+                    </span>
+                  </>
+                )}
+              </div>
             )}
             <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 pt-0.5 min-w-0">
               <MapPin className="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-slate-500" aria-hidden="true" />
@@ -143,15 +166,27 @@ export const AccommodationCard = memo(function AccommodationCard({
       </Card>
     </Link>
 
-      <button
-        type="button"
-        onClick={handleShareClick}
-        aria-label={`Share ${accommodation.title}`}
-        title="Share accommodation"
-        className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/90 dark:border-slate-700 shadow-sm backdrop-blur-sm flex items-center justify-center transition-all duration-150 active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
-      >
-        <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-      </button>
+      <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+        <BookmarkButton
+          id={accommodation.id}
+          type="accommodation"
+          title={accommodation.title}
+          subtitle={schoolLabel || publicLocation}
+          priceLabel={`${formatNaira(rent)} / year`}
+          imageUrl={accommodation.images?.[0]}
+          href={`/accommodation/${accommodation.id || ''}`}
+          isVerified={verified}
+        />
+        <button
+          type="button"
+          onClick={handleShareClick}
+          aria-label={`Share ${accommodation.title}`}
+          title="Share accommodation"
+          className="w-8 h-8 rounded-full bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/90 dark:border-slate-700 shadow-sm backdrop-blur-sm flex items-center justify-center transition-all duration-150 active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 });

@@ -188,9 +188,10 @@ export function CreateStore() {
         longitude: longitude as number,
         isApproved: isAutoApproved,
         ownerSnapshot: {
-          fullName: profile?.fullName || user.displayName || 'LASUEDPLUG Seller',
+          fullName: profile?.fullName || user.displayName || 'Epe Market Plug Seller',
           isVerified: Boolean(profile?.isVerified),
           accountType: resolveAccountType(profile),
+          ...(profile?.campus?.trim() ? { campus: profile.campus.trim() } : {}),
           ...(ownerAvatar &&
           totalImagesLength + ownerAvatar.length <= 850_000
             ? { profilePic: ownerAvatar }
@@ -232,7 +233,7 @@ export function CreateStore() {
           Open a Campus Store
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Create a verified physical storefront profile on LASUEDPLUG. Stores require 1–4 photos, opening hours, and an exact GPS pin.
+          Create a verified physical storefront profile on Epe Market Plug. Stores require 1–4 photos, opening hours, and an exact GPS pin.
         </p>
       </div>
 
@@ -434,7 +435,7 @@ export function CreateStore() {
             label="Physical Store Address"
             name="locationName"
             type="text"
-            placeholder="e.g. Shop 4, Opposite LASUED Main Gate"
+            placeholder="e.g. Shop 4, Epe Main Market"
             value={locationName}
             onChange={(e) => {
               setLocationName(e.target.value);

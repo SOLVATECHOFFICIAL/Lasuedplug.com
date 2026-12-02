@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Search,
@@ -46,7 +46,9 @@ import {
   primeLegacyServiceIntoCache,
   resolveSyncStrategy,
 } from '../../lib/syncCache';
+import { useAuth } from '../../contexts/AuthContext';
 import { useBackgroundSync } from '../../lib/useBackgroundSync';
+import { useSellerSchools } from '../../lib/useSellerSchools';
 import { Product, Service, Store } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { CardSkeletonGrid } from '../../components/feedback/Loading';
@@ -54,6 +56,8 @@ import { EmptyState } from '../../components/feedback/EmptyState';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { LegacyServiceCard } from '../../components/marketplace/MixedFeedCard';
 import { ProductCard } from '../../components/marketplace/ProductCard';
+import { SchoolFilterSelect } from '../../components/marketplace/SchoolFilterSelect';
+import { SortByMySchoolButton } from '../../components/marketplace/SortByMySchoolButton';
 import { StoreCard } from '../../components/marketplace/StoreCard';
 import { SeoHead } from '../../components/seo/SeoHead';
 
@@ -65,22 +69,25 @@ interface CachedServicesFeed {
 interface ServicesViewState {
   selectedCategory: string;
   searchQuery: string;
+  schoolFilter?: string;
+  sortByMySchool?: boolean;
 }
 
 export function ServicesIndex() {
+  const { user, profile } = useAuth();
+  const userSchool =
+    user && profile?.campus?.trim() ? profile.campus.trim() : '';
   const location = useLocation();
-  const navigationType = useNavigationType();
   const [searchParams, setSearchParams] = useSearchParams();
   const routeKey = buildRouteKey(location.pathname, location.search);
 
-  const restoredView = useMemo(
-    () =>
-      navigationType === 'POP'
-        ? getSavedRouteViewState<ServicesViewState>(location.key, routeKey)
-        : undefined,
+  const restoredView = useMemo(() => {
+    const navState = location.state as { freshFeed?: boolean } | null;
+    return !navState?.freshFeed
+      ? getSavedRouteViewState<ServicesViewState>(location.key, routeKey)
+      : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [location.key]
-  );
+  }, [location.key, routeKey]);
 
   const initialTabParam = searchParams.get('tab');
   const initialQueryParam = searchParams.get('q') || '';
@@ -110,13 +117,22 @@ export function ServicesIndex() {
   const [searchQuery, setSearchQuery] = useState<string>(
     () => restoredView?.searchQuery ?? initialQueryParam
   );
+  const [schoolFilter, setSchoolFilter] = useState<string>(
+    () => restoredView?.schoolFilter ?? 'all'
+  );
+  const [sortByMySchool, setSortByMySchool] = useState<boolean>(
+    () => restoredView?.sortByMySchool ?? false
+  );
+  const effectiveSortByMySchool = Boolean(userSchool) && sortByMySchool;
 
   useEffect(() => {
     saveRouteViewState<ServicesViewState>(location.key, routeKey, {
       selectedCategory,
       searchQuery,
+      schoolFilter,
+      sortByMySchool,
     });
-  }, [location.key, routeKey, selectedCategory, searchQuery]);
+  }, [location.key, routeKey, selectedCategory, searchQuery, schoolFilter, sortByMySchool]);
 
   useEffect(() => {
     const nextParams: Record<string, string> = {};
@@ -451,6 +467,16 @@ export function ServicesIndex() {
     }, []),
   });
 
+  const sellerIdsForSchools = useMemo(
+    () => [
+      ...productServices.map((p) => p.sellerId),
+      ...legacyServices.map((s) => s.providerId),
+      ...stores.map((st) => st.ownerId),
+    ],
+    [productServices, legacyServices, stores]
+  );
+  const sellerSchoolsByUid = useSellerSchools(sellerIdsForSchools);
+
   const mixedEntries = useMemo(
     () =>
       buildMixedServicesAndStoresFeed({
@@ -459,23 +485,40 @@ export function ServicesIndex() {
         stores,
         selectedCategory,
         searchQuery,
+        schoolFilter,
+        sortByMySchool: effectiveSortByMySchool,
+        userSchool,
+        sellerSchoolsByUid,
       }),
-    [productServices, legacyServices, stores, selectedCategory, searchQuery]
+    [
+      productServices,
+      legacyServices,
+      stores,
+      selectedCategory,
+      searchQuery,
+      schoolFilter,
+      effectiveSortByMySchool,
+      userSchool,
+      sellerSchoolsByUid,
+    ]
   );
 
   const totalCount = mixedEntries.length;
-  const hasActiveFilters = Boolean(selectedCategory || searchQuery.trim());
+  const hasActiveFilters = Boolean(
+    selectedCategory || searchQuery.trim() || schoolFilter !== 'all'
+  );
 
   const handleResetFilters = () => {
     setSelectedCategory('');
     setSearchQuery('');
+    setSchoolFilter('all');
   };
 
   return (
     <div className="max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-6 sm:py-8 pb-24 md:pb-12 space-y-6">
       <SeoHead
-        title="Campus Services & Stores"
-        description="Find trusted student skills, repairs, printing, fashion & food shops, tutoring, and campus stores on LASUEDPLUG."
+        title="Services & Stores"
+        description="Find trusted skills, repairs, printing, fashion & food shops, tutoring, and stores on Epe Market Plug."
       />
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -533,6 +576,23 @@ export function ServicesIndex() {
                 </button>
               )}
             </div>
+
+            <SchoolFilterSelect
+              id="services-school-filter"
+              value={schoolFilter}
+              onChange={setSchoolFilter}
+              hideLabel
+              className="w-full sm:w-52 shrink-0"
+            />
+
+            {userSchool && (
+              <SortByMySchoolButton
+                school={userSchool}
+                active={effectiveSortByMySchool}
+                onToggle={() => setSortByMySchool((prev) => !prev)}
+                className="shrink-0"
+              />
+            )}
 
             {hasActiveFilters && (
               <button
@@ -666,6 +726,7 @@ export function ServicesIndex() {
                   <StoreCard
                     key={`store-${entry.id}`}
                     store={entry.store}
+                    sellerSchool={entry.sellerSchool}
                     priority={index < 4}
                   />
                 );
@@ -675,6 +736,7 @@ export function ServicesIndex() {
                   <ProductCard
                     key={`ps-${entry.id}`}
                     product={entry.product}
+                    sellerSchool={entry.sellerSchool}
                     priority={index < 4}
                   />
                 );
@@ -683,6 +745,7 @@ export function ServicesIndex() {
                 <LegacyServiceCard
                   key={`ls-${entry.id}`}
                   service={entry.service}
+                  sellerSchool={entry.sellerSchool}
                   priority={index < 4}
                 />
               );

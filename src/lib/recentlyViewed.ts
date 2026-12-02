@@ -63,7 +63,7 @@ export function saveRecentlyViewed(
         RECENTLY_VIEWED_STORAGE_KEY,
         JSON.stringify(updated)
       );
-      window.dispatchEvent(new CustomEvent('lasuedplug:recently-viewed'));
+      window.dispatchEvent(new CustomEvent('epemarketplug:recently-viewed'));
     } catch {
       // Ignore quota or storage restriction errors
     }
@@ -102,7 +102,7 @@ export function removeRecentlyViewedIds(
         RECENTLY_VIEWED_STORAGE_KEY,
         JSON.stringify(updated)
       );
-      window.dispatchEvent(new CustomEvent('lasuedplug:recently-viewed'));
+      window.dispatchEvent(new CustomEvent('epemarketplug:recently-viewed'));
     } catch {
       // Ignore quota or storage restriction errors
     }
@@ -130,7 +130,7 @@ export function clearRecentlyViewedByType(
         RECENTLY_VIEWED_STORAGE_KEY,
         JSON.stringify(updated)
       );
-      window.dispatchEvent(new CustomEvent('lasuedplug:recently-viewed'));
+      window.dispatchEvent(new CustomEvent('epemarketplug:recently-viewed'));
     } catch {
       // Ignore quota or storage restriction errors
     }

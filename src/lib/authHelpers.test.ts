@@ -54,14 +54,26 @@ test('buildNewUserProfile sets safe unprivileged defaults', () => {
 
   const bizProfile = buildNewUserProfile({
     uid: 'biz-123',
-    email: 'shop@lasuedplug.com',
+    email: 'shop@epemarketplace.com',
     fullName: 'Tunde Bello',
     accountType: 'business',
+    campus: 'YABATECH, Epe Campus',
     timestamp: ts,
   });
   assert.equal(bizProfile.accountType, 'business');
+  assert.equal(bizProfile.campus, 'YABATECH, Epe Campus');
   assert.equal(bizProfile.trustScore, 0);
   assert.equal(bizProfile.reviewCount, 0);
+
+  const studentWithSchool = buildNewUserProfile({
+    uid: 'stu-123',
+    email: 'ada@ekpemarketplace.com',
+    fullName: 'Ada Okafor',
+    accountType: 'student',
+    campus: 'Government Technical College, Odomola',
+    timestamp: ts,
+  });
+  assert.equal(studentWithSchool.campus, 'Government Technical College, Odomola');
 });
 
 test('getProtectedRouteDecision returns loading, redirect, or allow correctly', () => {
@@ -142,11 +154,40 @@ test('validateSignupForm enforces required fields, email, password length, and m
 
   const validErrors = validateSignupForm({
     fullName: 'Solomon Awoyinfa',
-    email: 'solomon@lasuedplug.com',
+    email: 'solomon@ekpemarketplace.com',
     password: 'password123',
     confirmPassword: 'password123',
   });
   assert.deepEqual(validErrors, {});
+
+  const missingCampusErrors = validateSignupForm({
+    fullName: 'Ada Okafor',
+    email: 'ada@example.com',
+    password: 'password123',
+    confirmPassword: 'password123',
+    campus: '',
+  });
+  assert.ok(missingCampusErrors.campus);
+
+  const missingCustomCampusErrors = validateSignupForm({
+    fullName: 'Ada Okafor',
+    email: 'ada@example.com',
+    password: 'password123',
+    confirmPassword: 'password123',
+    campus: 'Other',
+    customCampus: ' ',
+  });
+  assert.ok(missingCustomCampusErrors.customCampus);
+
+  const validCustomCampusErrors = validateSignupForm({
+    fullName: 'Ada Okafor',
+    email: 'ada@example.com',
+    password: 'password123',
+    confirmPassword: 'password123',
+    campus: 'Other',
+    customCampus: 'Epe Vocational Hub',
+  });
+  assert.deepEqual(validCustomCampusErrors, {});
 });
 
 test('validateLoginForm and validateEmailField validate inputs accurately', () => {

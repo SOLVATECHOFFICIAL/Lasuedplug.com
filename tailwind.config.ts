@@ -6,7 +6,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        sans: ['Plus Jakarta Sans', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        display: ['Outfit', 'Plus Jakarta Sans', 'system-ui', 'sans-serif'],
       },
       colors: {
         primary: {
@@ -19,12 +20,13 @@ export default {
         },
         accent: {
           500: '#ff6b00',
-          600: '#e05d00',
+          600: '#ea580c',
         },
         brand: {
           navy: '#0A1638',
-          blue: '#0066FF',
-          orange: '#FF6B00',
+          blue: '#0052CC',
+          electric: '#0066FF',
+          orange: '#EA580C',
         },
       },
     },

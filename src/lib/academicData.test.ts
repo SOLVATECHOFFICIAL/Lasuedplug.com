@@ -4,14 +4,38 @@ import {
   buildAcademicSessionRolloverPlan,
   CAMPUS_OPTIONS,
   getLevelsForCampus,
+  getSchoolDisplayLabel,
+  getSchoolShortLabel,
   GRADUATE_LEVEL,
   handleCampusCascade,
   isGraduateLevel,
+  isPresetCampus,
+  isValidCampus,
+  matchesUserSchool,
+  normalizeSchoolName,
+  OTHER_SCHOOL_VALUE,
   promoteStudentLevel,
+  SCHOOL_INSTITUTIONS,
 } from './academicData';
 
-test('CAMPUS_OPTIONS exposes LASUED and LASU', () => {
-  assert.deepEqual([...CAMPUS_OPTIONS], ['LASUED', 'LASU']);
+test('CAMPUS_OPTIONS and SCHOOL_INSTITUTIONS expose all Epe universities, colleges, and technical/vocational centres', () => {
+  assert.deepEqual([...CAMPUS_OPTIONS], [
+    'LASUED',
+    'LASU',
+    'YABATECH, Epe Campus',
+    'Augustine University',
+    'Government Technical College, Odomola',
+    'Lagos State Agricultural Training Institute, Araga',
+    'Other Vocational & Skills Centres (Epe)',
+  ]);
+
+  const lasuedMeta = SCHOOL_INSTITUTIONS.find((s) => s.value === 'LASUED');
+  assert.ok(lasuedMeta?.note?.includes('MOCPED'));
+  assert.ok(
+    SCHOOL_INSTITUTIONS.some(
+      (s) => s.group === 'Technical & Vocational Institutions'
+    )
+  );
 });
 
 test('getLevelsForCampus caps LASUED at 400L and LASU at 600L', () => {
@@ -143,3 +167,63 @@ test('buildAcademicSessionRolloverPlan advances students, graduates finalists, p
     ]
   );
 });
+
+test('school normalization, MOCPED->LASUED alias matching, custom school validation, and expanded school levels work cleanly', () => {
+  assert.equal(normalizeSchoolName(' MOCPED '), 'lasued');
+  assert.equal(matchesUserSchool('MOCPED', 'LASUED'), true);
+  assert.equal(matchesUserSchool('yabatech epe', 'YABATECH, Epe Campus'), true);
+  assert.equal(matchesUserSchool('Augustine University', 'LASU'), false);
+  assert.equal(matchesUserSchool('', 'LASUED'), false);
+
+  assert.equal(getSchoolShortLabel('Government Technical College, Odomola'), 'GTC Odomola');
+  assert.equal(
+    getSchoolDisplayLabel('Lagos State Agricultural Training Institute, Araga'),
+    'Lagos State Agricultural Training Institute, Araga'
+  );
+  assert.equal(getSchoolShortLabel('Federal Poly Offa'), 'Federal Poly Offa');
+
+  assert.equal(isPresetCampus('YABATECH, Epe Campus'), true);
+  assert.equal(isPresetCampus(OTHER_SCHOOL_VALUE), false);
+  assert.equal(isValidCampus('Custom Training Institute Epe'), true);
+  assert.equal(isValidCampus('   '), false);
+
+  assert.ok(getLevelsForCampus('YABATECH, Epe Campus').includes('ND 1'));
+  assert.ok(
+    getLevelsForCampus('Government Technical College, Odomola').includes(
+      'Technical Certificate'
+    )
+  );
+  assert.ok(getLevelsForCampus('Custom School Name').includes('Certificate'));
+  assert.equal(promoteStudentLevel('Augustine University', '500L'), 'Graduate');
+});
+
+
+test('school normalization, MOCPED->LASUED alias matching, custom school validation, and expanded school levels work cleanly', () => {
+  assert.equal(normalizeSchoolName(' MOCPED '), 'lasued');
+  assert.equal(matchesUserSchool('MOCPED', 'LASUED'), true);
+  assert.equal(matchesUserSchool('yabatech epe', 'YABATECH, Epe Campus'), true);
+  assert.equal(matchesUserSchool('Augustine University', 'LASU'), false);
+  assert.equal(matchesUserSchool('', 'LASUED'), false);
+
+  assert.equal(getSchoolShortLabel('Government Technical College, Odomola'), 'GTC Odomola');
+  assert.equal(
+    getSchoolDisplayLabel('Lagos State Agricultural Training Institute, Araga'),
+    'Lagos State Agricultural Training Institute, Araga'
+  );
+  assert.equal(getSchoolShortLabel('Federal Poly Offa'), 'Federal Poly Offa');
+
+  assert.equal(isPresetCampus('YABATECH, Epe Campus'), true);
+  assert.equal(isPresetCampus(OTHER_SCHOOL_VALUE), false);
+  assert.equal(isValidCampus('Custom Training Institute Epe'), true);
+  assert.equal(isValidCampus('   '), false);
+
+  assert.ok(getLevelsForCampus('YABATECH, Epe Campus').includes('ND 1'));
+  assert.ok(
+    getLevelsForCampus('Government Technical College, Odomola').includes(
+      'Technical Certificate'
+    )
+  );
+  assert.ok(getLevelsForCampus('Custom School Name').includes('Certificate'));
+  assert.equal(promoteStudentLevel('Augustine University', '500L'), 'Graduate');
+});
+

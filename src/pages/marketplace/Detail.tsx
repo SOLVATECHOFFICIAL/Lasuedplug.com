@@ -5,6 +5,7 @@ import {
   Clock,
   ExternalLink,
   Flag,
+  GraduationCap,
   Heart,
   Loader2,
   MapPin,
@@ -31,6 +32,7 @@ import {
 } from '../../lib/buyerService';
 import { submitReport } from '../../lib/adminService';
 import { notifyWhatsAppContact } from '../../lib/notificationService';
+import { getSchoolDisplayLabel } from '../../lib/academicData';
 import { getCategoryName } from '../../lib/categories';
 import {
   buildProductWhatsAppUrl,
@@ -47,6 +49,12 @@ import {
 } from '../../lib/fastCache';
 import { warmImages } from '../../lib/imageCache';
 import { saveRecentlyViewed } from '../../lib/recentlyViewed';
+import {
+  isListingSaved,
+  removeSavedListing,
+  SAVED_LISTINGS_EVENT,
+  toggleSavedListing,
+} from '../../lib/savedListings';
 import { formatSharePriceText, shareListing } from '../../lib/shareUtils';
 import { verifyProductOnServer } from '../../lib/backgroundSync';
 import {
@@ -80,6 +88,8 @@ export function MarketplaceDetail() {
 
   const initialProduct = id ? getFastCache<Product>(`product:${id}`) : null;
   const [product, setProduct] = useState<Product | null>(initialProduct);
+  const productRef = useRef<Product | null>(product);
+  productRef.current = product;
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [loading, setLoading] = useState(() => Boolean(id) && !initialProduct);
   const [error, setError] = useState<string | null>(null);
@@ -125,10 +135,13 @@ export function MarketplaceDetail() {
     const { skip, cached } = shouldSkipDetailNetworkFetch<Product>(
       `product:${id}`
     );
+    const hasCurrentDisplayed = productRef.current?.id === id;
     if (cached) {
       setProduct(cached);
       setLoading(false);
       warmImages(cached.images, 4);
+    } else if (hasCurrentDisplayed) {
+      setLoading(false);
     } else {
       setProduct(null);
       setLoading(true);
@@ -238,29 +251,43 @@ export function MarketplaceDetail() {
     }
   }, [product]);
 
-  // Check if current listing is saved in user favorites
+  // Check if current listing is saved in Firebase favorites or browser shortlist
   useEffect(() => {
     let active = true;
     const productId = product?.id;
     const userId = user?.uid;
 
-    if (!productId || !userId) {
+    if (!productId) {
       setIsFavorited(false);
       return;
     }
 
-    isListingFavorited(userId, productId)
-      .then((saved) => {
-        if (active) setIsFavorited(saved);
-      })
-      .catch(() => {
-        if (active) setIsFavorited(false);
-      });
+    const adKind = getListingAdType(product);
+    const localSaved = isListingSaved(productId, adKind);
+    setIsFavorited(localSaved);
+
+    const syncLocal = () => {
+      if (!userId) {
+        setIsFavorited(isListingSaved(productId, adKind));
+      }
+    };
+    window.addEventListener(SAVED_LISTINGS_EVENT, syncLocal);
+
+    if (userId) {
+      isListingFavorited(userId, productId)
+        .then((saved) => {
+          if (active) setIsFavorited(saved || isListingSaved(productId, adKind));
+        })
+        .catch(() => {
+          if (active) setIsFavorited(isListingSaved(productId, adKind));
+        });
+    }
 
     return () => {
       active = false;
+      window.removeEventListener(SAVED_LISTINGS_EVENT, syncLocal);
     };
-  }, [user?.uid, product?.id]);
+  }, [user?.uid, product]);
 
   const images = useMemo(() => product?.images || [], [product]);
   const activeImage = images[selectedImageIndex] || images[0];
@@ -302,8 +329,8 @@ export function MarketplaceDetail() {
       <div className="max-w-md mx-auto px-4 sm:px-6 py-12">
         <SeoHead
           title="Listing Not Found"
-          ogTitle="Listing Not Found — LASUEDPLUG"
-          description="This listing may have been removed or is no longer available on LASUEDPLUG."
+          ogTitle="Listing Not Found — Epe Market Plug"
+          description="This listing may have been removed or is no longer available on Epe Market Plug."
         />
         <Card
           hoverable={false}
@@ -350,8 +377,9 @@ export function MarketplaceDetail() {
 
   const categoryLabel =
     getCategoryName(product.categoryId) || product.categoryName;
-  const sellerName = product.sellerSnapshot?.fullName || 'Campus Seller';
+  const sellerName = product.sellerSnapshot?.fullName || 'Epe Market Plug Seller';
   const sellerVerified = Boolean(product.sellerSnapshot?.isVerified);
+  const sellerSchoolLabel = getSchoolDisplayLabel(product.sellerSnapshot?.campus);
   const storeTitle = product.storeName || product.shopName;
   const whatsappHref = buildProductWhatsAppUrl(
     product.whatsappNumber || '',
@@ -359,11 +387,28 @@ export function MarketplaceDetail() {
   );
 
   const handleFavoriteClick = async () => {
+    if (!product.id || favoriteBusy) return;
+
+    const savedPayload = {
+      id: product.id,
+      _type: adType === 'service' ? ('service' as const) : ('item' as const),
+      title: product.title,
+      subtitle: categoryLabel || product.subcategory || 'Marketplace',
+      priceLabel: priceInfo.text,
+      imageUrl: product.images?.[0],
+      href: `/marketplace/${product.id}`,
+      isVerified: sellerVerified,
+    };
+
     if (!user?.uid) {
-      showToast('Please login to save favorites.', 'info');
+      const res = toggleSavedListing(savedPayload);
+      setIsFavorited(res.saved);
+      showToast(
+        res.saved ? 'Saved to your shortlist.' : 'Removed from saved shortlist.',
+        res.saved ? 'success' : 'info'
+      );
       return;
     }
-    if (!product.id || favoriteBusy) return;
 
     const prevFavorited = isFavorited;
     setIsFavorited(!prevFavorited);
@@ -376,6 +421,11 @@ export function MarketplaceDetail() {
         adType,
         prevFavorited
       );
+      if (nextState && !isListingSaved(product.id, savedPayload._type)) {
+        toggleSavedListing(savedPayload);
+      } else if (!nextState) {
+        removeSavedListing(product.id, savedPayload._type);
+      }
       setIsFavorited(nextState);
       showToast(
         nextState ? 'Saved to favorites.' : 'Removed from saved items.',
@@ -441,7 +491,7 @@ export function MarketplaceDetail() {
       });
       setReportModalOpen(false);
       setReportReason('');
-      const msg = 'Thank you. Your report has been sent to LASUEDPLUG Admins.';
+      const msg = 'Thank you. Your report has been sent to Epe Market Plug Admins.';
       setReportNotice(msg);
       showToast(msg, 'success');
     } catch (err) {
@@ -492,7 +542,7 @@ export function MarketplaceDetail() {
         ogTitle={product.title}
         description={
           product.description?.trim() ||
-          `${priceInfo.text} · ${locationLabel} on LASUEDPLUG.`
+          `${priceInfo.text} · ${locationLabel} on Epe Market Plug.`
         }
         type="product"
       />
@@ -500,13 +550,7 @@ export function MarketplaceDetail() {
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => {
-            if (canGoBack) {
-              handleGoBack();
-            } else {
-              navigate(isServiceListing ? '/services' : '/marketplace');
-            }
-          }}
+          onClick={handleGoBack}
           className="inline-flex items-center gap-1.5 py-2 pr-3 -ml-1 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -774,6 +818,12 @@ export function MarketplaceDetail() {
                         />
                       )}
                     </p>
+                    {sellerSchoolLabel && (
+                      <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1 truncate">
+                        <GraduationCap className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="truncate">{sellerSchoolLabel}</span>
+                      </p>
+                    )}
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       View seller profile, reviews &amp; listings →
                     </p>
@@ -788,8 +838,16 @@ export function MarketplaceDetail() {
               </Link>
             </div>
 
+            {/* Safer Meet-up Reminder */}
+            <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 pt-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>
+                Meet in daylight at a public Epe campus spot or busy gate and inspect before paying.
+              </span>
+            </p>
+
             {/* Desktop WhatsApp & Share Actions */}
-            <div className="hidden md:flex items-center gap-2.5 pt-2">
+            <div className="hidden md:flex items-center gap-2.5 pt-1">
               <a
                 href={whatsappHref}
                 target="_blank"

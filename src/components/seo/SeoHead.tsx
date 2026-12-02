@@ -1,5 +1,5 @@
 import { Helmet } from 'react-helmet-async';
-import { LOGO_URL, SITE_NAME } from '../../lib/constants';
+import { LOGO_URL, SITE_DOMAIN, SITE_NAME } from '../../lib/constants';
 import {
   buildCanonicalUrl,
   formatMetaDescription,
@@ -32,6 +32,10 @@ export function SeoHead({
     ? title
     : `${title} | ${SITE_NAME}`;
   const resolvedDescription = formatMetaDescription(description);
+  const origin =
+    typeof window !== 'undefined'
+      ? window.location.origin
+      : `https://${SITE_DOMAIN}`;
   const resolvedCanonical = buildCanonicalUrl({
     explicitUrl: url,
     origin: typeof window !== 'undefined' ? window.location.origin : undefined,
@@ -40,8 +44,9 @@ export function SeoHead({
   });
   const robotsDirective = getRobotsDirective(noIndex);
 
-  const safeImage =
+  const rawImage =
     image && !image.trim().startsWith('data:') ? image.trim() : LOGO_URL;
+  const safeImage = rawImage.startsWith('/') ? `${origin}${rawImage}` : rawImage;
 
   return (
     <Helmet>

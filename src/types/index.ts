@@ -103,6 +103,7 @@ export interface Product {
     isVerified: boolean;
     profilePic?: string;
     accountType?: AccountType;
+    campus?: string;
   };
 }
 
@@ -133,6 +134,7 @@ export interface Store {
     isVerified: boolean;
     profilePic?: string;
     accountType?: AccountType;
+    campus?: string;
   };
 }
 
@@ -173,6 +175,7 @@ export interface Service {
     isVerified: boolean;
     profilePic?: string;
     accountType?: AccountType;
+    campus?: string;
   };
 }
 
@@ -205,6 +208,7 @@ export interface Accommodation {
     isVerified: boolean;
     profilePic?: string;
     accountType?: AccountType;
+    campus?: string;
   };
   // Optional legacy compatibility fields
   price?: number;
@@ -235,6 +239,7 @@ export interface RoommateRequest {
     isVerified: boolean;
     profilePic?: string;
     accountType?: AccountType;
+    campus?: string;
   };
 }
 

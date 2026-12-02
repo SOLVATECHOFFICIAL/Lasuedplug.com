@@ -193,7 +193,7 @@ export function NotificationsIndex() {
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 pb-24 md:pb-12 space-y-6">
       <SeoHead
         title="Notifications"
-        description="Stay updated on listing approvals, buyer WhatsApp enquiries, and account alerts on LASUEDPLUG."
+        description="Stay updated on listing approvals, buyer WhatsApp enquiries, and account alerts on Epe Market Plug."
         noIndex
       />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">

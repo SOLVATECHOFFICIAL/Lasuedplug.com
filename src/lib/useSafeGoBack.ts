@@ -13,13 +13,6 @@ export function useSafeGoBack(fallbackPath: string) {
 
   const currentRouteKey = buildRouteKey(location.pathname, location.search);
   const previousRoute = getPreviousInAppRoute(currentRouteKey);
-  const historyIdx =
-    typeof window !== 'undefined' &&
-    window.history.state &&
-    typeof (window.history.state as { idx?: unknown }).idx === 'number'
-      ? (window.history.state as { idx: number }).idx
-      : null;
-
   const canGoBack = hasInAppBackHistory(
     typeof window !== 'undefined' ? window.history.state : null,
     location.key,
@@ -41,8 +34,23 @@ export function useSafeGoBack(fallbackPath: string) {
       fallbackTimerRef.current = null;
     }
 
+    const latestHistoryIdx =
+      typeof window !== 'undefined' &&
+      window.history.state &&
+      typeof (window.history.state as { idx?: unknown }).idx === 'number'
+        ? (window.history.state as { idx: number }).idx
+        : null;
+
+    const latestCanGoBack = hasInAppBackHistory(
+      typeof window !== 'undefined' ? window.history.state : null,
+      location.key,
+      currentRouteKey
+    );
+
     const canPopNativeHistory =
-      historyIdx !== null ? historyIdx > 0 : canGoBack && window.history.length > 1;
+      latestHistoryIdx !== null
+        ? latestHistoryIdx > 0
+        : latestCanGoBack && typeof window !== 'undefined' && window.history.length > 1;
 
     if (canPopNativeHistory) {
       const beforeRoute =
@@ -59,13 +67,13 @@ export function useSafeGoBack(fallbackPath: string) {
           if (afterRoute === beforeRoute) {
             navigate(previousRoute || fallbackPath, { replace: true });
           }
-        }, 160);
+        }, 280);
       }
       return;
     }
 
     navigate(previousRoute || fallbackPath);
-  }, [canGoBack, currentRouteKey, fallbackPath, historyIdx, navigate, previousRoute]);
+  }, [currentRouteKey, fallbackPath, location.key, navigate, previousRoute]);
 
   return {
     canGoBack,

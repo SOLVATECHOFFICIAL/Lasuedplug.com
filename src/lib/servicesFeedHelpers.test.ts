@@ -94,3 +94,41 @@ test('buildMixedServicesAndStoresFeed supports stores-only filter, category filt
   assert.equal(doesStoreMatchServiceCategory(sampleStore, 'cyber'), true);
   assert.equal(doesStoreMatchServiceCategory(sampleStore, 'beauty'), false);
 });
+
+test('buildMixedServicesAndStoresFeed prioritizes matching school providers and stores without hiding others', () => {
+  const mixed = buildMixedServicesAndStoresFeed({
+    productServices: [sampleProductService],
+    legacyServices: [sampleLegacyService],
+    stores: [sampleStore],
+    sortByMySchool: true,
+    userSchool: 'Augustine University',
+    sellerSchoolsByUid: {
+      u1: 'LASUED',
+      u2: 'Augustine University',
+      u3: 'LASU',
+    },
+  });
+
+  assert.deepEqual(
+    mixed.map((entry) => entry.id),
+    ['svc-leg-1', 'store-1', 'svc-prod-1']
+  );
+
+  const augOnly = buildMixedServicesAndStoresFeed({
+    productServices: [sampleProductService],
+    legacyServices: [sampleLegacyService],
+    stores: [sampleStore],
+    schoolFilter: 'Augustine University',
+    sellerSchoolsByUid: {
+      u1: 'LASUED',
+      u2: 'Augustine University',
+      u3: 'LASU',
+    },
+  });
+  assert.deepEqual(
+    augOnly.map((entry) => entry.id),
+    ['svc-leg-1']
+  );
+});
+
+

@@ -5,4 +5,4 @@ Disallow: /dashboard
 Disallow: /notifications
 Disallow: /api/
 
-Sitemap: https://lasuedplug-com.vercel.app/sitemap.xml
+Sitemap: https://epemarketplace.com/sitemap.xml

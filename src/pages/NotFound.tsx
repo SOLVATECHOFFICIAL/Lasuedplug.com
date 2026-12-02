@@ -8,7 +8,7 @@ export function NotFound() {
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 sm:py-24 flex flex-col items-center text-center">
       <SeoHead
         title="Page Not Found"
-        description="This page could not be found on LASUEDPLUG."
+        description="This page could not be found on Epe Market Plug (Epe Marketplace)."
         noIndex
       />
       <div className="w-20 h-20 rounded-3xl bg-primary-50 dark:bg-primary-900/40 border border-primary-100 dark:border-primary-800 text-primary-600 dark:text-primary-400 flex items-center justify-center shadow-sm mb-6">

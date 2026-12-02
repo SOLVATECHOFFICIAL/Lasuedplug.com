@@ -5,12 +5,14 @@ import {
   Building2,
   CheckCircle2,
   ExternalLink,
+  GraduationCap,
   Lock,
   MapPin,
   MessageCircle,
   Share2,
   ShieldCheck,
 } from 'lucide-react';
+import { getSchoolDisplayLabel } from '../../lib/academicData';
 import { getPublicAccommodationById } from '../../lib/accommodationService';
 import { verifyAccommodationOnServer } from '../../lib/backgroundSync';
 import {
@@ -44,6 +46,7 @@ import { UserAvatar } from '../../components/ui/UserAvatar';
 import { VerifiedBadge } from '../../components/ui/VerifiedBadge';
 import { Loading } from '../../components/feedback/Loading';
 import { ErrorState } from '../../components/feedback/ErrorState';
+import { BookmarkButton } from '../../components/marketplace/BookmarkButton';
 import { ProductImage } from '../../components/marketplace/ProductImage';
 import { SeoHead } from '../../components/seo/SeoHead';
 
@@ -103,6 +106,8 @@ export function AccommodationDetail() {
       setItem(cached);
       setLoading(false);
       warmImages(cached.images, 4);
+    } else if (item && item.id === id) {
+      setLoading(false);
     } else {
       setItem(null);
       setLoading(true);
@@ -230,8 +235,8 @@ export function AccommodationDetail() {
       <div className="max-w-md mx-auto px-4 sm:px-6 py-12">
         <SeoHead
           title="Accommodation Not Found"
-          ogTitle="Accommodation Not Found — LASUEDPLUG"
-          description="This lodge listing may have been rented out or removed from LASUEDPLUG."
+          ogTitle="Accommodation Not Found — Epe Market Plug"
+          description="This lodge listing may have been rented out or removed from Epe Market Plug."
         />
         <Card
           hoverable={false}
@@ -266,8 +271,9 @@ export function AccommodationDetail() {
   const typeLabel = getAccommodationTypeLabel(item.type);
   const publicLocation = getAccommodationPublicLocation(item);
   const rentPrice = getAccommodationRent(item);
-  const ownerName = item.ownerSnapshot?.fullName || 'Campus Property Host';
+  const ownerName = item.ownerSnapshot?.fullName || 'Property Host';
   const ownerVerified = Boolean(item.ownerSnapshot?.isVerified);
+  const ownerSchoolLabel = getSchoolDisplayLabel(item.ownerSnapshot?.campus);
   const amenities = Array.isArray(item.amenities) ? item.amenities : [];
   const whatsappHref = buildAccommodationWhatsAppUrl(
     item.whatsappNumber || '',
@@ -297,7 +303,7 @@ export function AccommodationDetail() {
         ogTitle={item.title}
         description={
           item.description?.trim() ||
-          `${typeLabel} · ${publicLocation} (${formatNaira(rentPrice)} / year) on LASUEDPLUG.`
+          `${typeLabel} · ${publicLocation} (${formatNaira(rentPrice)} / year) on Epe Market Plug.`
         }
       />
       <div className="flex items-center justify-between gap-3">
@@ -310,15 +316,28 @@ export function AccommodationDetail() {
           <span>{canGoBack ? 'Go Back' : 'Back to Accommodation'}</span>
         </button>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={handleShareClick}
-        >
-          <Share2 className="w-4 h-4" />
-          <span>Share</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <BookmarkButton
+            id={item.id}
+            type="accommodation"
+            title={item.title}
+            subtitle={publicLocation}
+            priceLabel={`${formatNaira(rentPrice)} / year`}
+            imageUrl={item.images?.[0]}
+            href={`/accommodation/${item.id || ''}`}
+            isVerified={ownerVerified}
+            className="w-9 h-9"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleShareClick}
+          >
+            <Share2 className="w-4 h-4" />
+            <span>Share</span>
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -463,6 +482,12 @@ export function AccommodationDetail() {
                         />
                       )}
                     </p>
+                    {ownerSchoolLabel && (
+                      <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1 truncate">
+                        <GraduationCap className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="truncate">{ownerSchoolLabel}</span>
+                      </p>
+                    )}
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       View host profile &amp; reviews →
                     </p>
@@ -477,8 +502,16 @@ export function AccommodationDetail() {
               </Link>
             </div>
 
+            {/* Safer Inspection Reminder */}
+            <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 pt-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>
+                Visit the lodge in person during daylight with a friend and confirm host details before paying.
+              </span>
+            </p>
+
             {/* Desktop WhatsApp & Share Actions */}
-            <div className="hidden md:flex items-center gap-2.5 pt-2">
+            <div className="hidden md:flex items-center gap-2.5 pt-1">
               <a
                 href={whatsappHref}
                 target="_blank"

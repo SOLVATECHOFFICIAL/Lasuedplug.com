@@ -319,7 +319,7 @@ export function BuyerDashboard() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 space-y-6">
       <SeoHead
         title="Buyer Dashboard"
-        description="View your saved marketplace items and track sellers you have contacted on LASUEDPLUG."
+        description="View your saved marketplace items and track sellers you have contacted on Epe Market Plug."
         noIndex
       />
       <DashboardModeSwitcher activeMode="buyer" />

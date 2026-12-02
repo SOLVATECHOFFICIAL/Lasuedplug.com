@@ -138,7 +138,7 @@ export function VerifyEmailPage() {
     try {
       const result = await signIn(unlockEmail, unlockPassword);
       if (result.emailVerified) {
-        showToast('Email already verified! Welcome to LASUEDPLUG.', 'success');
+        showToast('Email already verified! Welcome to Epe Market Plug.', 'success');
         navigate('/dashboard/profile', { replace: true });
         return;
       }
@@ -169,7 +169,7 @@ export function VerifyEmailPage() {
     <div className="max-w-md mx-auto px-4 py-6 sm:py-10">
       <SeoHead
         title="Verify Email"
-        description="Verify your email address to activate your LASUEDPLUG account."
+        description="Verify your email address to activate your Epe Market Plug account."
         noIndex
       />
       <Card hoverable={false} className="p-5 sm:p-7 space-y-4">

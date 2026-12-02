@@ -65,7 +65,7 @@ export function ReviewSection({
         profile?.fullName?.trim() ||
         user.displayName?.trim() ||
         user.email?.split('@')[0] ||
-        'LASUEDPLUG Student';
+        'Epe Market Plug Member';
 
       const result = await submitReview(
         targetId,
@@ -100,7 +100,7 @@ export function ReviewSection({
             Reviews &amp; Trust Score
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Verified student feedback for {targetName}.
+            Community feedback for {targetName}.
           </p>
         </div>
         <StarRating rating={trustScore} reviewCount={reviewCount} size="md" />

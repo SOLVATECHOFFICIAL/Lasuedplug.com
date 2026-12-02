@@ -49,19 +49,19 @@ export function SafetyPage() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
       <SeoHead
         title="Safety Rules"
-        description="Follow LASUEDPLUG campus safety rules for buyers, sellers, and hostel seekers."
+        description="Follow Epe Market Plug (Epe Marketplace) safety rules for buyers, sellers, and hostel seekers."
       />
       <header className="space-y-3">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
           <ShieldCheck className="w-4 h-4" />
-          Campus Trading Safety
+          Epe Community Safety
         </span>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
           Safety Rules for Buyers & Sellers
         </h1>
         <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed">
           Your personal safety and financial security come first. Follow these mandatory
-          community guidelines every time you connect with someone from LASUEDPLUG.
+          community guidelines every time you connect with someone from Epe Market Plug.
         </p>
       </header>
 
@@ -97,7 +97,7 @@ export function SafetyPage() {
           <span>Zero Tolerance for Fraud</span>
         </div>
         <p className="text-sm text-red-900 dark:text-red-200 leading-relaxed">
-          LASUEDPLUG does not process payments, hold escrow funds, or verify off-platform
+          Epe Market Plug does not process payments, hold escrow funds, or verify off-platform
           WhatsApp chats. Any user attempting advance-fee scams or impersonation will be
           permanently banned upon report verification.
         </p>

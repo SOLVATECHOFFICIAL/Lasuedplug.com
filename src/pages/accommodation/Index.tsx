@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigationType } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   Building2,
   Plus,
@@ -36,7 +36,9 @@ import {
   mergeDeltaEntities,
   resolveSyncStrategy,
 } from '../../lib/syncCache';
+import { useAuth } from '../../contexts/AuthContext';
 import { useBackgroundSync } from '../../lib/useBackgroundSync';
+import { useSellerSchools } from '../../lib/useSellerSchools';
 import {
   buildRouteKey,
   getSavedRouteViewState,
@@ -48,6 +50,8 @@ import { CardSkeletonGrid } from '../../components/feedback/Loading';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { AccommodationCard } from '../../components/marketplace/AccommodationCard';
+import { SchoolFilterSelect } from '../../components/marketplace/SchoolFilterSelect';
+import { SortByMySchoolButton } from '../../components/marketplace/SortByMySchoolButton';
 import { AccommodationSubNav } from '../../components/accommodation/AccommodationSubNav';
 import { SeoHead } from '../../components/seo/SeoHead';
 
@@ -55,21 +59,24 @@ interface AccommodationViewState {
   selectedType: string;
   selectedPriceRange: AccommodationPriceRange;
   locationQuery: string;
+  schoolFilter?: string;
+  sortByMySchool?: boolean;
 }
 
 export function AccommodationIndex() {
+  const { user, profile } = useAuth();
+  const userSchool =
+    user && profile?.campus?.trim() ? profile.campus.trim() : '';
   const location = useLocation();
-  const navigationType = useNavigationType();
   const routeKey = buildRouteKey(location.pathname, location.search);
 
-  const restoredView = useMemo(
-    () =>
-      navigationType === 'POP'
-        ? getSavedRouteViewState<AccommodationViewState>(location.key, routeKey)
-        : undefined,
+  const restoredView = useMemo(() => {
+    const navState = location.state as { freshFeed?: boolean } | null;
+    return !navState?.freshFeed
+      ? getSavedRouteViewState<AccommodationViewState>(location.key, routeKey)
+      : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [location.key]
-  );
+  }, [location.key, routeKey]);
 
   const [accommodations, setAccommodations] = useState<Accommodation[]>(
     () => getFastCache<Accommodation[]>('accommodations_feed') || []
@@ -89,14 +96,31 @@ export function AccommodationIndex() {
   const [locationQuery, setLocationQuery] = useState<string>(
     () => restoredView?.locationQuery ?? ''
   );
+  const [schoolFilter, setSchoolFilter] = useState<string>(
+    () => restoredView?.schoolFilter ?? 'all'
+  );
+  const [sortByMySchool, setSortByMySchool] = useState<boolean>(
+    () => restoredView?.sortByMySchool ?? false
+  );
+  const effectiveSortByMySchool = Boolean(userSchool) && sortByMySchool;
 
   useEffect(() => {
     saveRouteViewState<AccommodationViewState>(location.key, routeKey, {
       selectedType,
       selectedPriceRange,
       locationQuery,
+      schoolFilter,
+      sortByMySchool,
     });
-  }, [location.key, routeKey, selectedType, selectedPriceRange, locationQuery]);
+  }, [
+    location.key,
+    routeKey,
+    selectedType,
+    selectedPriceRange,
+    locationQuery,
+    schoolFilter,
+    sortByMySchool,
+  ]);
 
   useEffect(() => {
     const handleHydrated = () => {
@@ -220,33 +244,54 @@ export function AccommodationIndex() {
     }, []),
   });
 
+  const ownerIdsForSchools = useMemo(
+    () => accommodations.map((a) => a.ownerId),
+    [accommodations]
+  );
+  const sellerSchoolsByUid = useSellerSchools(ownerIdsForSchools);
+
   const filteredListings = useMemo(
     () =>
       filterAccommodations(accommodations, {
         type: selectedType,
         priceRange: selectedPriceRange,
         locationQuery,
+        schoolFilter,
+        sortByMySchool: effectiveSortByMySchool,
+        userSchool,
+        sellerSchoolsByUid,
       }),
-    [accommodations, selectedType, selectedPriceRange, locationQuery]
+    [
+      accommodations,
+      selectedType,
+      selectedPriceRange,
+      locationQuery,
+      schoolFilter,
+      effectiveSortByMySchool,
+      userSchool,
+      sellerSchoolsByUid,
+    ]
   );
 
   const hasActiveFilters =
     selectedType !== 'all' ||
     selectedPriceRange !== 'all' ||
+    schoolFilter !== 'all' ||
     Boolean(locationQuery.trim());
 
   const handleResetFilters = () => {
     setSelectedType('all');
     setSelectedPriceRange('all');
     setLocationQuery('');
+    setSchoolFilter('all');
   };
 
   return (
     <div className="max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-6 sm:py-8 pb-24 md:pb-12 space-y-5 sm:space-y-6">
       <SeoHead
         title="Off-Campus Accommodation"
-        ogTitle="Off-Campus Accommodation | LASUEDPLUG"
-        description="Verified student rooms, self-contains, and shared lodges around LASUED & Epe."
+        ogTitle="Off-Campus Accommodation | Epe Market Plug"
+        description="Verified student rooms, self-contains, and shared lodges around Epe and nearby institutions."
       />
       <AccommodationSubNav
         actionSlot={
@@ -265,7 +310,7 @@ export function AccommodationIndex() {
           Off-Campus Accommodation
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Verified student rooms, self-contains, and shared lodges around LASUED &amp; Epe.
+          Verified student rooms, self-contains, and shared lodges across Epe campuses and communities.
         </p>
       </div>
 
@@ -292,7 +337,7 @@ export function AccommodationIndex() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
             <div className="space-y-1 min-w-0">
               <label
                 htmlFor="filter-type"
@@ -372,7 +417,25 @@ export function AccommodationIndex() {
                 )}
               </div>
             </div>
+
+            <SchoolFilterSelect
+              id="accommodation-school-filter"
+              value={schoolFilter}
+              onChange={setSchoolFilter}
+              label="School"
+              className="col-span-2 sm:col-span-1"
+            />
           </div>
+
+          {userSchool && (
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <SortByMySchoolButton
+                school={userSchool}
+                active={effectiveSortByMySchool}
+                onToggle={() => setSortByMySchool((prev) => !prev)}
+              />
+            </div>
+          )}
         </div>
       </section>
 
@@ -404,6 +467,9 @@ export function AccommodationIndex() {
             <AccommodationCard
               key={item.id || item.title}
               accommodation={item}
+              sellerSchool={
+                sellerSchoolsByUid[item.ownerId] || item.ownerSnapshot?.campus
+              }
               priority={index < 3}
             />
           ))}

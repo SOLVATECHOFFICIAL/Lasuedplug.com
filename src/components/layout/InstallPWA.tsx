@@ -26,14 +26,14 @@ export function InstallPWA() {
 
   return (
     <aside
-      aria-label="Install LASUEDPLUG App"
+      aria-label="Install Epe Market Plug App"
       data-testid="install-pwa-banner"
       className="fixed bottom-[calc(72px+env(safe-area-inset-bottom))] md:bottom-5 left-3 right-3 md:left-auto md:right-5 md:w-[360px] z-40 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-xl p-3.5 transition-all duration-200"
     >
       <div className="flex items-start gap-3">
         <img
           src="/pwa-192x192.png"
-          alt="LASUEDPLUG"
+          alt="Epe Market Plug"
           loading="lazy"
           decoding="async"
           className="w-11 h-11 rounded-xl border border-slate-100 dark:border-slate-700 object-contain bg-white dark:bg-slate-800 shrink-0"
@@ -43,12 +43,12 @@ export function InstallPWA() {
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                Install LASUEDPLUG App
+                Install Epe Market Plug
               </p>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-snug">
                 {isInstallable
-                  ? 'Add to your home screen for faster campus shopping & offline access.'
-                  : 'Install LASUEDPLUG on your iPhone or iPad for one-tap access.'}
+                  ? 'Add to your home screen for faster Epe shopping & offline access.'
+                  : 'Install Epe Market Plug on your iPhone or iPad for one-tap access.'}
               </p>
             </div>
 

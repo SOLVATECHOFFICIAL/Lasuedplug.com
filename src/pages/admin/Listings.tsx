@@ -604,7 +604,7 @@ export function AdminListings() {
               <span className="font-semibold text-slate-900 dark:text-white">
                 &ldquo;{rejectTarget.title}&rdquo;
               </span>{' '}
-              ({getAdminModuleLabel(rejectTarget._type)}) from LASUEDPLUG.
+              ({getAdminModuleLabel(rejectTarget._type)}) from Epe Market Plug.
             </p>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
@@ -688,7 +688,7 @@ export function AdminListings() {
                 {selectedVisibleItems.length} pending{' '}
                 {selectedVisibleItems.length === 1 ? 'submission' : 'submissions'}
               </span>{' '}
-              from LASUEDPLUG.
+              from Epe Market Plug.
             </p>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">

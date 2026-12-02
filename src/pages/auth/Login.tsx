@@ -72,7 +72,7 @@ export function LoginPage() {
     <div className="max-w-md mx-auto px-4 py-10 sm:py-14">
       <SeoHead
         title="Log In"
-        description="Log in to LASUEDPLUG to manage your listings, messages, and campus profile."
+        description="Log in to Epe Market Plug (Epe Marketplace) to manage your listings, messages, and profile."
         noIndex
       />
       <Card hoverable={false} className="p-6 sm:p-8 space-y-6">

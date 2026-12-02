@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import {
+  ChevronLeft,
   ChevronRight,
   Info,
   Loader2,
@@ -53,11 +54,18 @@ import {
   mergeDeltaEntities,
   resolveSyncStrategy,
 } from '../../lib/syncCache';
+import { useAuth } from '../../contexts/AuthContext';
 import { useBackgroundSync } from '../../lib/useBackgroundSync';
+import { useSellerSchools } from '../../lib/useSellerSchools';
+import { matchesSchoolFilter } from '../../lib/academicData';
 import {
   getListingAdType,
   hasActiveMarketplaceFilters,
+  MARKETPLACE_PRICE_RANGES,
+  MarketplacePriceRange,
   MarketplaceSortOption,
+  matchesMarketplacePriceRange,
+  prioritizeProductsBySchool,
 } from '../../lib/marketplaceHelpers';
 import { Product } from '../../types';
 import { Button } from '../../components/ui/Button';
@@ -65,6 +73,8 @@ import { CardSkeletonGrid } from '../../components/feedback/Loading';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { ProductCard } from '../../components/marketplace/ProductCard';
+import { SchoolFilterSelect } from '../../components/marketplace/SchoolFilterSelect';
+import { SortByMySchoolButton } from '../../components/marketplace/SortByMySchoolButton';
 import { SeoHead } from '../../components/seo/SeoHead';
 
 function getBrowseCacheKey(category: string): string {
@@ -108,26 +118,30 @@ interface MarketplaceViewState {
   selectedCategory: string;
   searchQuery: string;
   sortBy: SearchSortValue;
+  schoolFilter?: string;
+  priceRange?: MarketplacePriceRange;
+  sortByMySchool?: boolean;
 }
 
 export function MarketplaceIndex() {
+  const { user, profile } = useAuth();
+  const userSchool =
+    user && profile?.campus?.trim() ? profile.campus.trim() : '';
   const navigate = useNavigate();
   const location = useLocation();
-  const navigationType = useNavigationType();
   const [searchParams, setSearchParams] = useSearchParams();
   const routeKey = buildRouteKey(location.pathname, location.search);
 
   const isLegacyStoresTab = searchParams.get('tab') === 'stores';
   const legacyStoreQuery = searchParams.get('q') || '';
 
-  const restoredView = useMemo(
-    () =>
-      navigationType === 'POP'
-        ? getSavedRouteViewState<MarketplaceViewState>(location.key, routeKey)
-        : undefined,
+  const restoredView = useMemo(() => {
+    const navState = location.state as { freshFeed?: boolean } | null;
+    return !navState?.freshFeed
+      ? getSavedRouteViewState<MarketplaceViewState>(location.key, routeKey)
+      : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [location.key]
-  );
+  }, [location.key, routeKey]);
 
   const initialQuery = searchParams.get('q') || '';
   const initialCategoryParam = searchParams.get('category') || '';
@@ -175,6 +189,16 @@ export function MarketplaceIndex() {
   const [sortBy, setSortBy] = useState<SearchSortValue>(
     () => restoredView?.sortBy ?? initialSort
   );
+  const [schoolFilter, setSchoolFilter] = useState<string>(
+    () => restoredView?.schoolFilter ?? 'all'
+  );
+  const [priceRange, setPriceRange] = useState<MarketplacePriceRange>(
+    () => restoredView?.priceRange ?? 'all'
+  );
+  const [sortByMySchool, setSortByMySchool] = useState<boolean>(
+    () => restoredView?.sortByMySchool ?? false
+  );
+  const effectiveSortByMySchool = Boolean(userSchool) && sortByMySchool;
 
   const [usedRelatedFallback, setUsedRelatedFallback] = useState(false);
   const [aiSearching, setAiSearching] = useState(false);
@@ -202,11 +226,22 @@ export function MarketplaceIndex() {
     )
   );
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const trendingScrollerRef = useRef<HTMLDivElement | null>(null);
   const requestIdRef = useRef(0);
   const searchAbortRef = useRef<AbortController | null>(null);
 
   const isTypingSearch = searchQuery.trim().length > 0;
   const isSearchActive = debouncedSearch.trim().length > 0;
+
+  const slideTrending = (direction: 'prev' | 'next') => {
+    const el = trendingScrollerRef.current;
+    if (!el) return;
+    const distance = Math.max(260, Math.round(el.clientWidth * 0.75));
+    el.scrollBy({
+      left: direction === 'next' ? distance : -distance,
+      behavior: 'smooth',
+    });
+  };
 
   useEffect(() => {
     saveRouteViewState<MarketplaceViewState>(location.key, routeKey, {
@@ -217,6 +252,9 @@ export function MarketplaceIndex() {
       selectedCategory,
       searchQuery,
       sortBy,
+      schoolFilter,
+      priceRange,
+      sortByMySchool,
     });
   }, [
     location.key,
@@ -228,6 +266,9 @@ export function MarketplaceIndex() {
     selectedCategory,
     searchQuery,
     sortBy,
+    schoolFilter,
+    priceRange,
+    sortByMySchool,
   ]);
 
   // Debounce search input so AI search waits briefly after user pauses typing
@@ -303,9 +344,11 @@ export function MarketplaceIndex() {
       hasActiveMarketplaceFilters({
         categoryId: selectedCategory,
         searchQuery,
+        schoolFilter,
+        priceRange,
         sortBy: sortBy as MarketplaceSortOption,
       }),
-    [selectedCategory, searchQuery, sortBy]
+    [selectedCategory, searchQuery, schoolFilter, priceRange, sortBy]
   );
 
   // Fetch Trending Carousel (Top 8 sorted by viewCount, excluding houses) respecting freshness cooldown
@@ -392,8 +435,6 @@ export function MarketplaceIndex() {
     }
 
     setError(null);
-    setLastVisibleDoc(null);
-    setHasMore(false);
 
     if (searchAbortRef.current) {
       searchAbortRef.current.abort();
@@ -401,6 +442,8 @@ export function MarketplaceIndex() {
     }
 
     if (trimmedQuery) {
+      setLastVisibleDoc(null);
+      setHasMore(false);
       const controller = new AbortController();
       searchAbortRef.current = controller;
 
@@ -516,6 +559,9 @@ export function MarketplaceIndex() {
         // Fall back to full fetch below if delta errors transiently
       }
     }
+
+    setLastVisibleDoc(null);
+    setHasMore(false);
 
     try {
       const result = await fetchMarketplaceProducts(MARKETPLACE_PAGE_SIZE, null, {
@@ -654,20 +700,67 @@ export function MarketplaceIndex() {
     }, []),
   });
 
-  // Apply category filter (if chosen) & search sort filter
+  const sellerIdsForSchools = useMemo(
+    () => [
+      ...browseProducts.map((p) => p.sellerId),
+      ...rawSearchProducts.map((p) => p.sellerId),
+      ...trendingProducts.map((p) => p.sellerId),
+    ],
+    [browseProducts, rawSearchProducts, trendingProducts]
+  );
+  const sellerSchoolsByUid = useSellerSchools(sellerIdsForSchools);
+
+  // Apply category, school, budget filters, search sort, and optional Sort by my school
   const products = useMemo(() => {
+    let baseList: Product[];
     if (!isSearchActive) {
-      return browseProducts;
+      baseList = browseProducts;
+    } else {
+      const categoryFiltered = selectedCategory
+        ? rawSearchProducts.filter((item) => item.categoryId === selectedCategory)
+        : rawSearchProducts;
+      baseList = sortSearchResults(categoryFiltered, sortBy);
     }
-    const categoryFiltered = selectedCategory
-      ? rawSearchProducts.filter((item) => item.categoryId === selectedCategory)
-      : rawSearchProducts;
-    return sortSearchResults(categoryFiltered, sortBy);
-  }, [isSearchActive, browseProducts, rawSearchProducts, selectedCategory, sortBy]);
+
+    if (schoolFilter && schoolFilter !== 'all') {
+      baseList = baseList.filter((item) => {
+        const sellerSchool =
+          sellerSchoolsByUid[item.sellerId] || item.sellerSnapshot?.campus;
+        return matchesSchoolFilter(sellerSchool, schoolFilter);
+      });
+    }
+
+    if (priceRange && priceRange !== 'all') {
+      baseList = baseList.filter((item) =>
+        matchesMarketplacePriceRange(item, priceRange)
+      );
+    }
+
+    if (effectiveSortByMySchool) {
+      return prioritizeProductsBySchool(
+        baseList,
+        userSchool,
+        sellerSchoolsByUid
+      );
+    }
+
+    return baseList;
+  }, [
+    isSearchActive,
+    browseProducts,
+    rawSearchProducts,
+    selectedCategory,
+    sortBy,
+    schoolFilter,
+    priceRange,
+    effectiveSortByMySchool,
+    userSchool,
+    sellerSchoolsByUid,
+  ]);
 
   // Load next 12 items for infinite scroll (browse mode)
   const loadMoreProducts = useCallback(async () => {
-    if (isSearchActive || loading || loadingMore || !hasMore || !lastVisibleDoc) {
+    if (isSearchActive || loading || loadingMore || !hasMore) {
       return;
     }
 
@@ -675,30 +768,58 @@ export function MarketplaceIndex() {
     setLoadingMore(true);
 
     try {
-      const result = await fetchMarketplaceProducts(
-        MARKETPLACE_PAGE_SIZE,
-        lastVisibleDoc,
-        {
+      if (lastVisibleDoc) {
+        const result = await fetchMarketplaceProducts(
+          MARKETPLACE_PAGE_SIZE,
+          lastVisibleDoc,
+          {
+            adType: 'item',
+            categoryId: selectedCategory || undefined,
+            sortBy: 'newest',
+          }
+        );
+        if (reqId !== requestIdRef.current) return;
+
+        const cleanNext = result.products.filter(
+          (item) =>
+            item.categoryId !== 'accommodation' &&
+            getListingAdType(item) === 'item'
+        );
+
+        setBrowseProducts((prev) => {
+          const seen = new Set(prev.map((item) => item.id));
+          const uniqueNext = cleanNext.filter((item) => !seen.has(item.id));
+          return [...prev, ...uniqueNext];
+        });
+        setLastVisibleDoc(result.lastVisibleDoc);
+        setHasMore(result.hasMore);
+      } else {
+        // Recover cursor cleanly when view state was restored across a cold restart
+        const targetCount = Math.max(
+          MARKETPLACE_PAGE_SIZE * 2,
+          browseProductsRef.current.length + MARKETPLACE_PAGE_SIZE
+        );
+        const result = await fetchMarketplaceProducts(targetCount, null, {
           adType: 'item',
           categoryId: selectedCategory || undefined,
           sortBy: 'newest',
-        }
-      );
-      if (reqId !== requestIdRef.current) return;
+        });
+        if (reqId !== requestIdRef.current) return;
 
-      const cleanNext = result.products.filter(
-        (item) =>
-          item.categoryId !== 'accommodation' &&
-          getListingAdType(item) === 'item'
-      );
+        const cleanNext = result.products.filter(
+          (item) =>
+            item.categoryId !== 'accommodation' &&
+            getListingAdType(item) === 'item'
+        );
 
-      setBrowseProducts((prev) => {
-        const seen = new Set(prev.map((item) => item.id));
-        const uniqueNext = cleanNext.filter((item) => !seen.has(item.id));
-        return [...prev, ...uniqueNext];
-      });
-      setLastVisibleDoc(result.lastVisibleDoc);
-      setHasMore(result.hasMore);
+        setBrowseProducts((prev) => {
+          const seen = new Set(prev.map((item) => item.id));
+          const uniqueNext = cleanNext.filter((item) => !seen.has(item.id));
+          return [...prev, ...uniqueNext];
+        });
+        setLastVisibleDoc(result.lastVisibleDoc);
+        setHasMore(result.hasMore);
+      }
     } catch (err) {
       if (reqId !== requestIdRef.current) return;
       const msg =
@@ -737,6 +858,8 @@ export function MarketplaceIndex() {
     setSearchQuery('');
     setDebouncedSearch('');
     setSelectedCategory('');
+    setSchoolFilter('all');
+    setPriceRange('all');
     setUsedRelatedFallback(false);
     setSortBy('newest');
   };
@@ -751,17 +874,17 @@ export function MarketplaceIndex() {
   return (
     <div className="max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-6 sm:py-8 pb-24 md:pb-12 space-y-6">
       <SeoHead
-        title="Campus Marketplace"
-        description="Browse verified items and campus deals from LASUED, LASU, and Epe sellers."
+        title="Marketplace"
+        description="Browse verified items and deals from Epe campuses and Epe Marketplace sellers."
       />
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1 min-w-0">
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Campus Marketplace
+            Epe Marketplace
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            Browse verified items and campus deals from LASUED, LASU, and Epe sellers.
+            Browse verified items and deals across all Epe campuses and Ekpemarketplace sellers.
           </p>
         </div>
 
@@ -780,30 +903,58 @@ export function MarketplaceIndex() {
         <section aria-labelledby="trending-heading" className="space-y-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <TrendingUp className="w-5 h-5 text-accent-500 shrink-0" />
+              <TrendingUp className="w-5 h-5 text-brand-orange shrink-0" />
               <h2
                 id="trending-heading"
-                className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight truncate"
+                className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight truncate"
               >
-                Trending on Campus
+                Trending Around Epe
               </h2>
             </div>
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 shrink-0">
-              <span>Swipe</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="sm:hidden text-xs font-medium text-slate-500 dark:text-slate-400 inline-flex items-center gap-1">
+                <span>Swipe</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </span>
+              <div className="hidden sm:flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => slideTrending('prev')}
+                  aria-label="Slide trending listings left"
+                  className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => slideTrending('next')}
+                  aria-label="Slide trending listings right"
+                  className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
           </div>
 
           <div
+            ref={trendingScrollerRef}
             data-testid="trending-carousel"
-            className="flex w-full max-w-full overflow-x-auto snap-x snap-mandatory gap-3.5 sm:gap-4 hide-scrollbar pb-2"
+            className="flex w-full max-w-full overflow-x-auto snap-x snap-mandatory gap-3.5 sm:gap-4 hide-scrollbar pb-2 scroll-smooth"
           >
             {trendingProducts.map((product, index) => (
               <div
                 key={`trending-${product.id || product.title}`}
                 className="w-56 sm:w-64 shrink-0 snap-start"
               >
-                <ProductCard product={product} priority={index < 3} />
+                <ProductCard
+                  product={product}
+                  sellerSchool={
+                    sellerSchoolsByUid[product.sellerId] ||
+                    product.sellerSnapshot?.campus
+                  }
+                  priority={index < 3}
+                />
               </div>
             ))}
           </div>
@@ -889,6 +1040,15 @@ export function MarketplaceIndex() {
               </select>
             </div>
 
+            {/* Public School Filter (Open to Guests & Buyers) */}
+            <SchoolFilterSelect
+              id="marketplace-school-filter"
+              value={schoolFilter}
+              onChange={setSchoolFilter}
+              label="School"
+              className="w-full md:w-52 shrink-0"
+            />
+
             {/* Sort Results (Search mode) */}
             {isTypingSearch && (
               <div className="w-full md:w-44 space-y-1 shrink-0">
@@ -912,6 +1072,37 @@ export function MarketplaceIndex() {
                   ))}
                 </select>
               </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar py-0.5 max-w-full">
+              {MARKETPLACE_PRICE_RANGES.map((opt) => {
+                const active = priceRange === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setPriceRange(opt.value)}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                      active
+                        ? 'bg-brand-blue text-white border-brand-blue'
+                        : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {userSchool && (
+              <SortByMySchoolButton
+                school={userSchool}
+                active={effectiveSortByMySchool}
+                onToggle={() => setSortByMySchool((prev) => !prev)}
+                className="shrink-0"
+              />
             )}
           </div>
 
@@ -967,7 +1158,7 @@ export function MarketplaceIndex() {
           <EmptyState
             icon={PackageOpen}
             title="Nothing here yet"
-            description="Be the first to post in this category on LASUEDPLUG."
+            description="Be the first to post in this category on Epe Market Plug."
             actionLabel="Post a Listing"
             actionTo="/marketplace/create"
           />
@@ -1001,6 +1192,10 @@ export function MarketplaceIndex() {
               <ProductCard
                 key={product.id || product.title}
                 product={product}
+                sellerSchool={
+                  sellerSchoolsByUid[product.sellerId] ||
+                  product.sellerSnapshot?.campus
+                }
                 priority={index < 4}
               />
             ))}

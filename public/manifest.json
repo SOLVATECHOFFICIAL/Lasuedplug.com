@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "LASUEDPLUG",
-  "short_name": "LASUEDPLUG",
-  "description": "Your campus marketplace for products, services & accommodation for LASUED, LASU, and the Epe community.",
+  "name": "Epe Market Plug",
+  "short_name": "Epe Market Plug",
+  "description": "Epe Marketplace — buy, sell, book services & find accommodation across Epe schools, technical colleges, and local businesses.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

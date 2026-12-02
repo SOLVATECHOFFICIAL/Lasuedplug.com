@@ -136,7 +136,7 @@ test('accommodation labels, fallbacks, and WhatsApp URL formatting work properly
   assert.ok(url.startsWith('https://wa.me/2348012345678?text='));
   assert.ok(
     decodeURIComponent(url).includes(
-      'Hello, I saw your accommodation listing for Self Contain at Epe on LASUEDPLUG. Is it still available?'
+      'Hello, I saw your accommodation listing for Self Contain at Epe on Epe Market Plug. Is it still available?'
     )
   );
 
@@ -190,3 +190,97 @@ test('filterRoommateRequests filters by approval, active status, type, and searc
   const locationFiltered = filterRoommateRequests(requests, 'all', 'igbogbo');
   assert.equal(locationFiltered.length, 1);
 });
+
+test('filterAccommodations and filterRoommateRequests prioritize matching school first without hiding other schools', () => {
+  const mixedAccs: Accommodation[] = [
+    {
+      ...SAMPLE_ACCOMMODATIONS[0],
+      id: 'acc-lasu',
+      ownerId: 'owner-lasu',
+      ownerSnapshot: { fullName: 'Host A', campus: 'LASU' },
+    },
+    {
+      ...SAMPLE_ACCOMMODATIONS[1],
+      id: 'acc-yabatech',
+      ownerId: 'owner-yaba',
+      ownerSnapshot: { fullName: 'Host B', campus: 'YABATECH, Epe Campus' },
+    },
+    {
+      ...SAMPLE_ACCOMMODATIONS[0],
+      id: 'acc-gtc-via-map',
+      ownerId: 'owner-gtc',
+      ownerSnapshot: { fullName: 'Host C' },
+    },
+  ];
+
+  const sortedAccs = filterAccommodations(mixedAccs, {
+    sortByMySchool: true,
+    userSchool: 'Government Technical College, Odomola',
+    sellerSchoolsByUid: { 'owner-gtc': 'Government Technical College, Odomola' },
+  });
+
+  assert.deepEqual(
+    sortedAccs.map((a) => a.id),
+    ['acc-gtc-via-map', 'acc-lasu', 'acc-yabatech']
+  );
+
+  const mixedRoommates: RoommateRequest[] = [
+    {
+      id: 'rm-a',
+      userId: 'u-a',
+      type: 'need_roommate',
+      title: 'Roommate A',
+      description: 'Desc A',
+      generalLocation: 'Epe',
+      preferences: 'Neat',
+      whatsappNumber: '2348011111111',
+      isApproved: true,
+      isActive: true,
+      createdAt: 2000,
+      userSnapshot: { fullName: 'Student A', campus: 'LASU' },
+    },
+    {
+      id: 'rm-b',
+      userId: 'u-b',
+      type: 'room_available',
+      title: 'Roommate B',
+      description: 'Desc B',
+      generalLocation: 'Ilara-Epe',
+      preferences: 'Quiet',
+      whatsappNumber: '2348022222222',
+      isApproved: true,
+      isActive: true,
+      createdAt: 1000,
+      userSnapshot: { fullName: 'Student B', campus: 'Augustine University' },
+    },
+  ];
+
+  const sortedRoommates = filterRoommateRequests(mixedRoommates, 'all', '', {
+    sortByMySchool: true,
+    userSchool: 'Augustine University',
+  });
+
+  assert.deepEqual(
+    sortedRoommates.map((r) => r.id),
+    ['rm-b', 'rm-a']
+  );
+
+  const gtcOnly = filterAccommodations(mixedAccs, {
+    schoolFilter: 'Government Technical College, Odomola',
+    sellerSchoolsByUid: { 'owner-gtc': 'Government Technical College, Odomola' },
+  });
+  assert.deepEqual(
+    gtcOnly.map((a) => a.id),
+    ['acc-gtc-via-map']
+  );
+
+  const augRoommatesOnly = filterRoommateRequests(mixedRoommates, 'all', '', {
+    schoolFilter: 'Augustine University',
+  });
+  assert.deepEqual(
+    augRoommatesOnly.map((r) => r.id),
+    ['rm-b']
+  );
+});
+
+

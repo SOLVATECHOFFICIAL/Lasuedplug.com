@@ -2,6 +2,7 @@ import { memo, MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Share2, Wrench } from 'lucide-react';
 import { getCategoryName } from '../../lib/categories';
+import { getSchoolShortLabel } from '../../lib/academicData';
 import { getProductPriceDisplay } from '../../lib/marketplaceHelpers';
 import { saveRecentlyViewed } from '../../lib/recentlyViewed';
 import { formatSharePriceText, shareListing } from '../../lib/shareUtils';
@@ -13,6 +14,7 @@ import { Card } from '../ui/Card';
 import { UserAvatar } from '../ui/UserAvatar';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
 import { AccommodationCard } from './AccommodationCard';
+import { BookmarkButton } from './BookmarkButton';
 import { ProductCard } from './ProductCard';
 import { ProductImage } from './ProductImage';
 import { StoreCard } from './StoreCard';
@@ -20,17 +22,22 @@ import { StoreCard } from './StoreCard';
 interface LegacyServiceCardProps {
   service: Service;
   isVerified?: boolean;
+  sellerSchool?: string;
   priority?: boolean;
 }
 
 export const LegacyServiceCard = memo(function LegacyServiceCard({
   service,
   isVerified,
+  sellerSchool,
   priority = false,
 }: LegacyServiceCardProps) {
   const categoryLabel = service.subcategory || getCategoryName(service.categoryId);
   const sellerName = service.sellerSnapshot?.fullName;
   const verified = Boolean(isVerified ?? service.sellerSnapshot?.isVerified);
+  const schoolLabel = getSchoolShortLabel(
+    sellerSchool || service.sellerSnapshot?.campus
+  );
   const priceText = service.priceRange || getProductPriceDisplay(service).text;
 
   const handleWarmEntity = () => {
@@ -137,8 +144,11 @@ export const LegacyServiceCard = memo(function LegacyServiceCard({
             <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
               {service.title}
             </h3>
-            {(sellerName || verified || service.sellerSnapshot?.profilePic) && (
-              <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 min-w-0">
+            {(sellerName ||
+              verified ||
+              service.sellerSnapshot?.profilePic ||
+              schoolLabel) && (
+              <div className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 min-w-0">
                 <UserAvatar
                   uid={service.providerId}
                   src={service.sellerSnapshot?.profilePic}
@@ -152,7 +162,20 @@ export const LegacyServiceCard = memo(function LegacyServiceCard({
                     accountType={service.sellerSnapshot?.accountType}
                   />
                 )}
-              </p>
+                {schoolLabel && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-600 shrink-0">
+                      ·
+                    </span>
+                    <span
+                      className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate max-w-[100px]"
+                      title={schoolLabel}
+                    >
+                      {schoolLabel}
+                    </span>
+                  </>
+                )}
+              </div>
             )}
             {service.locationName && (
               <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 pt-0.5 min-w-0">
@@ -169,15 +192,27 @@ export const LegacyServiceCard = memo(function LegacyServiceCard({
       </Card>
     </Link>
 
-      <button
-        type="button"
-        onClick={handleShareClick}
-        aria-label={`Share ${service.title}`}
-        title="Share service"
-        className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/90 dark:border-slate-700 shadow-sm backdrop-blur-sm flex items-center justify-center transition-all duration-150 active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
-      >
-        <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-      </button>
+      <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+        <BookmarkButton
+          id={service.id}
+          type="service"
+          title={service.title}
+          subtitle={schoolLabel || categoryLabel || sellerName || 'Campus Service'}
+          priceLabel={priceText}
+          imageUrl={service.images?.[0]}
+          href={`/marketplace/${service.id || ''}`}
+          isVerified={verified}
+        />
+        <button
+          type="button"
+          onClick={handleShareClick}
+          aria-label={`Share ${service.title}`}
+          title="Share service"
+          className="w-8 h-8 rounded-full bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/90 dark:border-slate-700 shadow-sm backdrop-blur-sm flex items-center justify-center transition-all duration-150 active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 });
@@ -196,6 +231,7 @@ export const MixedFeedCard = memo(function MixedFeedCard({
       <StoreCard
         store={item.store}
         isVerifiedOwner={item.isVerified}
+        sellerSchool={item.sellerSchool}
         priority={priority}
       />
     );
@@ -205,18 +241,26 @@ export const MixedFeedCard = memo(function MixedFeedCard({
       <AccommodationCard
         accommodation={item.accommodation}
         isVerifiedOwner={item.isVerified}
+        sellerSchool={item.sellerSchool}
         priority={priority}
       />
     );
   }
   if (item.product) {
-    return <ProductCard product={item.product} priority={priority} />;
+    return (
+      <ProductCard
+        product={item.product}
+        sellerSchool={item.sellerSchool}
+        priority={priority}
+      />
+    );
   }
   if (item.service) {
     return (
       <LegacyServiceCard
         service={item.service}
         isVerified={item.isVerified}
+        sellerSchool={item.sellerSchool}
         priority={priority}
       />
     );

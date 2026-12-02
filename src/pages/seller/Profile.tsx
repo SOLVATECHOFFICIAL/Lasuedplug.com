@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Flag,
   Globe,
+  GraduationCap,
   MapPin,
   MessageCircle,
   PackageOpen,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { getSchoolDisplayLabel } from '../../lib/academicData';
 import { getUserAvatarUrl, isMarketerProfile } from '../../lib/authHelpers';
 import { verifySellerProfileOnServer } from '../../lib/backgroundSync';
 import {
@@ -306,13 +308,13 @@ export function SellerProfile() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <SeoHead
           title="Seller Not Found"
-          ogTitle="Seller Not Found — LASUEDPLUG"
-          description="This seller profile could not be found on LASUEDPLUG."
+          ogTitle="Seller Not Found — Epe Market Plug"
+          description="This seller profile could not be found on Epe Market Plug."
         />
         <EmptyState
           icon={UserIcon}
           title="Seller profile not found"
-          description="This user profile could not be found on LASUEDPLUG."
+          description="This user profile could not be found on Epe Market Plug."
           actionLabel="Back to Marketplace"
           actionTo="/marketplace"
         />
@@ -330,7 +332,7 @@ export function SellerProfile() {
     : '';
   const whatsappHref = whatsappDigits
     ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
-        `Hello ${displayName}, I saw your profile on LASUEDPLUG.`
+        `Hello ${displayName}, I saw your profile on Epe Market Plug.`
       )}`
     : '';
   const isOwnProfile = Boolean(user?.uid && user.uid === seller.uid);
@@ -351,7 +353,7 @@ export function SellerProfile() {
         ogTitle={displayName}
         description={
           seller.bio?.trim() ||
-          `${isBusiness ? 'Campus Marketer' : seller.campus || 'Student Seller'} on LASUEDPLUG (${products.length} active listings).`
+          `${isBusiness ? 'Epe Marketer' : getSchoolDisplayLabel(seller.campus) || 'Student Seller'} on Epe Market Plug (${products.length} active listings).`
         }
         type="profile"
       />
@@ -425,7 +427,17 @@ export function SellerProfile() {
               )}
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                {isBusiness ? (
+                {seller.campus?.trim() && (
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                    {isBusiness ? (
+                      <GraduationCap className="w-4 h-4 text-primary-500 dark:text-blue-400 shrink-0" />
+                    ) : (
+                      <MapPin className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" />
+                    )}
+                    <span>{getSchoolDisplayLabel(seller.campus)}</span>
+                  </span>
+                )}
+                {isBusiness && (
                   <>
                     {!seller.isOnlineOnly && seller.openingHours?.trim() && (
                       <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
@@ -461,15 +473,6 @@ export function SellerProfile() {
                           <span>View Shop on Map</span>
                         </a>
                       )}
-                  </>
-                ) : (
-                  <>
-                    {seller.campus?.trim() && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <MapPin className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" />
-                        <span>{seller.campus.trim()}</span>
-                      </span>
-                    )}
                   </>
                 )}
               </div>
@@ -509,11 +512,15 @@ export function SellerProfile() {
       {stores.length > 0 && (
         <section aria-label="Seller storefronts" className="space-y-4">
           <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Campus Storefronts
+            Storefronts
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {stores.map((store) => (
-              <StoreCard key={store.id || store.name} store={store} />
+              <StoreCard
+                key={store.id || store.name}
+                store={store}
+                sellerSchool={seller.campus}
+              />
             ))}
           </div>
         </section>
@@ -539,7 +546,11 @@ export function SellerProfile() {
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
             {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
+              <ProductCard
+                key={product.id}
+                product={product}
+                sellerSchool={seller.campus}
+              />
             ))}
           </div>
         )}

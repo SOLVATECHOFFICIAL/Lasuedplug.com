@@ -1,4 +1,5 @@
 import { AdType, PriceUnit, Product, ServiceLocation } from '../types';
+import { matchesSchoolFilter, matchesUserSchool } from './academicData';
 import { getTimestampMillis } from './homeHelpers';
 import { formatNaira } from './utils';
 
@@ -8,12 +9,67 @@ export type MarketplaceSortOption =
   | 'price_desc'
   | 'most_contacted';
 
+export type MarketplacePriceRange =
+  | 'all'
+  | 'under_5k'
+  | '5k_20k'
+  | 'above_20k'
+  | 'contact';
+
+export const MARKETPLACE_PRICE_RANGES: ReadonlyArray<{
+  value: MarketplacePriceRange;
+  label: string;
+}> = [
+  { value: 'all', label: 'Any Price' },
+  { value: 'under_5k', label: 'Under ₦5,000' },
+  { value: '5k_20k', label: '₦5,000 – ₦20,000' },
+  { value: 'above_20k', label: 'Above ₦20,000' },
+  { value: 'contact', label: 'Contact for Price' },
+];
+
+export function matchesMarketplacePriceRange(
+  item: { price?: number; priceType?: string },
+  priceRange?: MarketplacePriceRange
+): boolean {
+  if (!priceRange || priceRange === 'all') {
+    return true;
+  }
+  const hasNumericPrice =
+    item.priceType !== 'contact' &&
+    typeof item.price === 'number' &&
+    Number.isFinite(item.price) &&
+    item.price > 0;
+
+  if (priceRange === 'contact') {
+    return !hasNumericPrice;
+  }
+  if (!hasNumericPrice) {
+    return false;
+  }
+  const price = item.price as number;
+  switch (priceRange) {
+    case 'under_5k':
+      return price < 5_000;
+    case '5k_20k':
+      return price >= 5_000 && price <= 20_000;
+    case 'above_20k':
+      return price > 20_000;
+    default:
+      return true;
+  }
+}
+
 export interface MarketplaceFilters {
   adType?: AdType;
   categoryId?: string;
   subcategory?: string;
   searchQuery?: string;
+  priceRange?: MarketplacePriceRange;
+  schoolFilter?: string;
   sortBy?: MarketplaceSortOption;
+  sortByMySchool?: boolean;
+  userSchool?: string;
+  sellerSchoolsByUid?: Record<string, string>;
 }
 
 export function getListingAdType(
@@ -59,7 +115,7 @@ export function buildProductWhatsAppUrl(
   productTitle: string
 ): string {
   const intlNumber = formatNigerianWhatsAppDigits(whatsappNumber);
-  const message = `Hello, I saw your listing for ${productTitle} on LASUEDPLUG. Is it still available?`;
+  const message = `Hello, I saw your listing for ${productTitle} on Epe Market Plug. Is it still available?`;
   return `https://wa.me/${intlNumber}?text=${encodeURIComponent(message)}`;
 }
 
@@ -71,8 +127,8 @@ export function buildAdminWhatsAppUrl(
   const intlNumber = formatNigerianWhatsAppDigits(adminPhone);
   const identity = [fullName?.trim(), userEmail?.trim()].filter(Boolean).join(' - ');
   const message = identity
-    ? `Hello LASUEDPLUG Admin, I would like to request a change to my locked academic profile details (${identity}).`
-    : 'Hello LASUEDPLUG Admin, I would like to request a change to my locked academic profile details.';
+    ? `Hello Epe Market Plug Admin, I would like to request a change to my locked academic profile details (${identity}).`
+    : 'Hello Epe Market Plug Admin, I would like to request a change to my locked academic profile details.';
   return `https://wa.me/${intlNumber}?text=${encodeURIComponent(message)}`;
 }
 
@@ -184,7 +240,7 @@ export function getProductLocationLabel(
     }
   }
 
-  return landmarkText || 'LASUED Campus';
+  return landmarkText || 'Epe Community';
 }
 
 export function filterProductsByQuery(
@@ -205,6 +261,8 @@ export function hasActiveMarketplaceFilters(filters: MarketplaceFilters): boolea
     filters.categoryId?.trim() ||
       filters.subcategory?.trim() ||
       filters.searchQuery?.trim() ||
+      (filters.priceRange && filters.priceRange !== 'all') ||
+      (filters.schoolFilter?.trim() && filters.schoolFilter !== 'all') ||
       (filters.sortBy && filters.sortBy !== 'newest')
   );
 }
@@ -230,6 +288,21 @@ export function applyLocalMarketplaceFiltersAndSort(
 
   if (filters.subcategory?.trim()) {
     result = result.filter((item) => item.subcategory === filters.subcategory);
+  }
+
+  if (filters.priceRange && filters.priceRange !== 'all') {
+    result = result.filter((item) =>
+      matchesMarketplacePriceRange(item, filters.priceRange)
+    );
+  }
+
+  if (filters.schoolFilter?.trim() && filters.schoolFilter !== 'all') {
+    result = result.filter((item) => {
+      const sellerSchool =
+        filters.sellerSchoolsByUid?.[item.sellerId] ||
+        item.sellerSnapshot?.campus;
+      return matchesSchoolFilter(sellerSchool, filters.schoolFilter);
+    });
   }
 
   if (filters.searchQuery?.trim()) {
@@ -271,5 +344,36 @@ export function applyLocalMarketplaceFiltersAndSort(
     );
   }
 
+  if (filters.sortByMySchool && filters.userSchool?.trim()) {
+    return prioritizeProductsBySchool(
+      sorted,
+      filters.userSchool,
+      filters.sellerSchoolsByUid
+    );
+  }
+
   return sorted;
+}
+
+export function prioritizeProductsBySchool(
+  products: ReadonlyArray<Product>,
+  userSchool?: string | null,
+  sellerSchoolsByUid?: Record<string, string>
+): Product[] {
+  const cleanSchool = (userSchool || '').trim();
+  if (!cleanSchool) {
+    return [...products];
+  }
+  const matching: Product[] = [];
+  const others: Product[] = [];
+  for (const product of products) {
+    const sellerSchool =
+      sellerSchoolsByUid?.[product.sellerId] || product.sellerSnapshot?.campus;
+    if (matchesUserSchool(sellerSchool, cleanSchool)) {
+      matching.push(product);
+    } else {
+      others.push(product);
+    }
+  }
+  return [...matching, ...others];
 }

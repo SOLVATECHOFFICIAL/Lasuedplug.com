@@ -9,15 +9,22 @@ import {
   SignupFormErrors,
   validateSignupForm,
 } from '../../lib/authHelpers';
+import { OTHER_SCHOOL_VALUE } from '../../lib/academicData';
 import { AccountType } from '../../types';
 import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
+import {
+  resolveSubmittedSchoolValue,
+  SchoolSelector,
+} from '../../components/forms/SchoolSelector';
 import { SeoHead } from '../../components/seo/SeoHead';
 
 export function SignupPage() {
   const [accountType, setAccountType] = useState<AccountType>('student');
   const [fullName, setFullName] = useState('');
+  const [selectedSchool, setSelectedSchool] = useState('');
+  const [customSchool, setCustomSchool] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -39,6 +46,8 @@ export function SignupPage() {
       email,
       password,
       confirmPassword,
+      campus: selectedSchool,
+      customCampus: customSchool,
     });
     setFieldErrors(errors);
 
@@ -54,9 +63,20 @@ export function SignupPage() {
       return;
     }
 
+    const resolvedSchool = resolveSubmittedSchoolValue(
+      selectedSchool,
+      customSchool
+    );
+
     setSubmitting(true);
     try {
-      const result = await signUp(email, password, fullName, accountType);
+      const result = await signUp(
+        email,
+        password,
+        fullName,
+        accountType,
+        resolvedSchool
+      );
       if (result.status === 'unverified_resumed') {
         showToast(
           'You are not done verifying your email! Check your Inbox or Spam folder to activate your account.',
@@ -103,7 +123,7 @@ export function SignupPage() {
     <div className="max-w-md mx-auto px-4 py-10 sm:py-14">
       <SeoHead
         title="Create Account"
-        description="Join LASUED, LASU, and Epe students buying, selling, and discovering campus services on LASUEDPLUG."
+        description="Join Epe Market Plug (Epe Marketplace) — connect with students, vocational trainees, and local businesses across LASUED, LASU, YABATECH Epe, Augustine University, and Epe."
         noIndex
       />
       <Card hoverable={false} className="p-6 sm:p-8 space-y-6">
@@ -119,7 +139,7 @@ export function SignupPage() {
             Create your account
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Join LASUED, LASU, and Epe students buying and selling on campus.
+            Join Epe Market Plug (Ekpemarketplace) to buy, sell, and prioritize sellers from your school.
           </p>
         </div>
 
@@ -192,12 +212,46 @@ export function SignupPage() {
             <p className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 rounded-lg px-3 py-2 leading-relaxed">
               {accountType === 'business'
                 ? 'Marketer account: Physical shops set opening/closing hours, address & GPS pin (online marketers can be contacted anytime). Verify identity with NIN, Driver’s License, Voter’s Card, or Passport.'
-                : 'Student account: Complete your campus academic details and verify with your Student ID Card or School Fee Receipt.'}{' '}
+                : 'Student account: Choose your school or training centre and verify with your Student ID Card or School Fee Receipt.'}{' '}
               <span className="font-medium text-slate-700 dark:text-slate-200">
                 Choose carefully — this can only be selected once at signup unless Admin changes it for you.
               </span>
             </p>
           </div>
+
+          <SchoolSelector
+            label={
+              accountType === 'business'
+                ? 'School / Campus Community'
+                : 'Select Your School / Institution'
+            }
+            value={selectedSchool}
+            customValue={customSchool}
+            onSelectChange={(next) => {
+              setSelectedSchool(next);
+              if (next !== OTHER_SCHOOL_VALUE) {
+                setCustomSchool('');
+              }
+              setFieldErrors((prev) => ({
+                ...prev,
+                campus: undefined,
+                customCampus: undefined,
+              }));
+            }}
+            onCustomValueChange={(nextCustom) => {
+              setCustomSchool(nextCustom);
+              if (fieldErrors.customCampus) {
+                setFieldErrors((prev) => ({
+                  ...prev,
+                  customCampus: undefined,
+                }));
+              }
+            }}
+            selectError={fieldErrors.campus}
+            customError={fieldErrors.customCampus}
+            helperText="You will still see listings from all schools, and you can use 'Sort by my school' to put sellers from your school first."
+            required
+          />
 
           <Input
             label="Email Address"
@@ -303,7 +357,7 @@ export function SignupPage() {
                 >
                   Safety Rules
                 </Link>
-                . I understand that LASUEDPLUG is not responsible for offline
+                . I understand that {SITE_NAME} is not responsible for offline
                 transactions or scams.
               </span>
             </label>

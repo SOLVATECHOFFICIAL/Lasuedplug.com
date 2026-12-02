@@ -222,7 +222,7 @@ export function AdminIndex() {
   return (
     <AdminLayout
       title="Admin Command Center"
-      subtitle="Moderate Users (Students & Marketers), Listings, Identity Verifications, and Safety Reports across LASUEDPLUG."
+      subtitle="Moderate Users (Students & Marketers), Listings, Identity Verifications, and Safety Reports across Epe Market Plug."
       actionSlot={
         <div className="flex items-center gap-2.5 flex-wrap">
           <span

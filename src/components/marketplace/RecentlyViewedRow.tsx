@@ -1,6 +1,6 @@
-import { memo } from 'react';
+import { memo, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { History } from 'lucide-react';
+import { ChevronLeft, ChevronRight, History } from 'lucide-react';
 import { getFastCache } from '../../lib/fastCache';
 import { warmImages } from '../../lib/imageCache';
 import { RecentlyViewedItem } from '../../lib/recentlyViewed';
@@ -22,9 +22,17 @@ const TYPE_LABEL_MAP: Record<RecentlyViewedItem['_type'], string> = {
 export const RecentlyViewedRow = memo(function RecentlyViewedRow({
   items,
 }: RecentlyViewedRowProps) {
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+
   if (items.length === 0) {
     return null;
   }
+
+  const handleSlide = (dir: -1 | 1) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * 280, behavior: 'smooth' });
+  };
 
   return (
     <section
@@ -34,14 +42,37 @@ export const RecentlyViewedRow = memo(function RecentlyViewedRow({
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <History className="w-4 h-4 text-primary-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
-          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+          <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
             Jump Back In
           </h2>
         </div>
-        <span className="text-xs text-slate-500 dark:text-slate-400">Recently viewed</span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-slate-500 dark:text-slate-400">Recently viewed</span>
+          <div className="hidden sm:flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => handleSlide(-1)}
+              aria-label="Scroll recently viewed left"
+              className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSlide(1)}
+              aria-label="Scroll recently viewed right"
+              className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
       </div>
 
-      <div className="flex gap-3.5 overflow-x-auto pb-2 snap-x snap-mandatory hide-scrollbar">
+      <div
+        ref={scrollerRef}
+        className="flex gap-3.5 overflow-x-auto pb-2 snap-x snap-mandatory hide-scrollbar scroll-smooth"
+      >
         {items.map((item) => {
           const handleWarmItem = () => {
             if (item.imageUrl) {

@@ -56,6 +56,12 @@ export function MobileNav() {
           <Link
             key={tab.name}
             to={targetPath}
+            state={targetPath === '/' ? { explicitNav: true } : undefined}
+            onClick={() => {
+              if (isActive && typeof window !== 'undefined') {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            }}
             className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center px-1 py-1 rounded-xl transition-all duration-200 active:scale-95 ${
               isActive
                 ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50/60 dark:bg-blue-950/60'

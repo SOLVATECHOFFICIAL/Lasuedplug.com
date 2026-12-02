@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { MapPin, Share2, ShoppingBag, Store, Truck, Wrench } from 'lucide-react';
 import { Product } from '../../types';
 import { getCategoryName } from '../../lib/categories';
+import { getSchoolShortLabel } from '../../lib/academicData';
 import {
   getListingAdType,
   getProductLocationLabel,
@@ -16,16 +17,19 @@ import { primeProductIntoCache } from '../../lib/syncCache';
 import { Card } from '../ui/Card';
 import { UserAvatar } from '../ui/UserAvatar';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
+import { BookmarkButton } from './BookmarkButton';
 import { ProductImage } from './ProductImage';
 
 interface ProductCardProps {
   product: Product;
+  sellerSchool?: string;
   priority?: boolean;
   className?: string;
 }
 
 export const ProductCard = memo(function ProductCard({
   product,
+  sellerSchool,
   priority = false,
   className = '',
 }: ProductCardProps) {
@@ -49,6 +53,9 @@ export const ProductCard = memo(function ProductCard({
   const storeTitle = product.storeName || product.shopName;
   const sellerName = product.sellerSnapshot?.fullName;
   const isSellerVerified = Boolean(product.sellerSnapshot?.isVerified);
+  const schoolLabel = getSchoolShortLabel(
+    sellerSchool || product.sellerSnapshot?.campus
+  );
 
   const handleWarmEntity = () => {
     primeProductIntoCache(product, { idbOnly: true });
@@ -146,22 +153,38 @@ export const ProductCard = memo(function ProductCard({
                 <span className="truncate">{storeTitle}</span>
               </p>
             )}
-            {(sellerName || isSellerVerified || product.sellerSnapshot?.profilePic) && (
-              <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 min-w-0">
+            {(sellerName ||
+              isSellerVerified ||
+              product.sellerSnapshot?.profilePic ||
+              schoolLabel) && (
+              <div className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 min-w-0">
                 <UserAvatar
                   uid={product.sellerId}
                   src={product.sellerSnapshot?.profilePic}
-                  name={sellerName || 'Campus Seller'}
+                  name={sellerName || 'Epe Seller'}
                   size="2xs"
                 />
-                <span className="truncate">{sellerName || 'Campus Seller'}</span>
+                <span className="truncate">{sellerName || 'Epe Seller'}</span>
                 {isSellerVerified && (
                   <VerifiedBadge
                     size="xs"
                     accountType={product.sellerSnapshot?.accountType}
                   />
                 )}
-              </p>
+                {schoolLabel && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-600 shrink-0">
+                      ·
+                    </span>
+                    <span
+                      className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate max-w-[100px]"
+                      title={schoolLabel}
+                    >
+                      {schoolLabel}
+                    </span>
+                  </>
+                )}
+              </div>
             )}
             <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 pt-0.5 min-w-0">
               {isOnlineListing ? (
@@ -234,15 +257,27 @@ export const ProductCard = memo(function ProductCard({
       </Card>
     </Link>
 
-      <button
-        type="button"
-        onClick={handleShareClick}
-        aria-label={`Share ${product.title}`}
-        title="Share listing"
-        className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/90 dark:border-slate-700 shadow-sm backdrop-blur-sm flex items-center justify-center transition-all duration-150 active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
-      >
-        <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-      </button>
+      <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+        <BookmarkButton
+          id={product.id}
+          type={isServiceListing ? 'service' : 'item'}
+          title={product.title}
+          subtitle={schoolLabel || categoryLabel || sellerName || 'Campus Listing'}
+          priceLabel={priceInfo.text}
+          imageUrl={product.images?.[0]}
+          href={`/marketplace/${product.id || ''}`}
+          isVerified={isSellerVerified}
+        />
+        <button
+          type="button"
+          onClick={handleShareClick}
+          aria-label={`Share ${product.title}`}
+          title="Share listing"
+          className="w-8 h-8 rounded-full bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/90 dark:border-slate-700 shadow-sm backdrop-blur-sm flex items-center justify-center transition-all duration-150 active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 });

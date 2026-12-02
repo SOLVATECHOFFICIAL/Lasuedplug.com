@@ -215,7 +215,7 @@ export function PWAProvider({ children }: { children: ReactNode }) {
                   id="ios-install-guide-title"
                   className="text-base font-bold text-slate-900"
                 >
-                  Install LASUEDPLUG on iOS
+                  Install Epe Market Plug on iOS
                 </h2>
               </div>
               <button

@@ -14,6 +14,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Plus,
   ShieldCheck,
   Store,
   Sun,
@@ -256,7 +257,16 @@ export function Navbar() {
       <div className="border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto flex justify-between items-center px-3.5 sm:px-6 h-14 md:h-16 gap-2">
           {/* Left: Logo + Wordmark */}
-          <Link to="/" className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0 group transition-all duration-200">
+          <Link
+            to="/"
+            state={{ explicitNav: true }}
+            onClick={() => {
+              if (location.pathname === '/' && typeof window !== 'undefined') {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            }}
+            className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0 group transition-all duration-200"
+          >
             <img
               src={LOGO_URL}
               alt={SITE_NAME}
@@ -264,7 +274,7 @@ export function Navbar() {
               decoding="async"
               className="h-8 md:h-10 w-auto object-contain shrink-0"
             />
-            <span className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white tracking-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-200 truncate">
+            <span className="font-display font-extrabold text-base sm:text-lg text-slate-900 dark:text-white tracking-tight group-hover:text-brand-blue dark:group-hover:text-blue-400 transition-colors duration-200 truncate">
               {SITE_NAME}
             </span>
           </Link>
@@ -272,7 +282,7 @@ export function Navbar() {
           {/* Desktop Center Links */}
           <nav
             aria-label="Primary Navigation"
-            className="hidden md:flex items-center gap-6"
+            className="hidden md:flex items-center gap-4 lg:gap-6 shrink-0"
           >
             {NAV_LINKS.map((link) => {
               const isActive =
@@ -284,10 +294,15 @@ export function Navbar() {
                 <Link
                   key={link.path}
                   to={link.path}
-                  className={`text-sm font-medium transition-all duration-200 py-1 border-b-2 ${
+                  onClick={() => {
+                    if (isActive && typeof window !== 'undefined') {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className={`text-sm font-medium whitespace-nowrap shrink-0 transition-all duration-200 py-1 border-b-2 ${
                     isActive
-                      ? 'text-blue-600 dark:text-blue-400 border-blue-600 dark:border-blue-400'
-                      : 'text-slate-600 dark:text-slate-300 border-transparent hover:text-blue-600 dark:hover:text-blue-400'
+                      ? 'text-brand-blue dark:text-blue-400 border-brand-blue dark:border-blue-400'
+                      : 'text-slate-600 dark:text-slate-300 border-transparent hover:text-brand-blue dark:hover:text-blue-400'
                   }`}
                 >
                   {link.name}
@@ -297,7 +312,14 @@ export function Navbar() {
           </nav>
 
           {/* Desktop Right Auth / Account */}
-          <div className="hidden md:flex items-center gap-2.5 shrink-0">
+          <div className="hidden md:flex items-center gap-2 shrink-0">
+            <Link
+              to="/marketplace/create"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-brand-orange hover:bg-orange-700 text-white text-xs sm:text-sm font-semibold shadow-sm whitespace-nowrap shrink-0 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-orange focus:ring-offset-1"
+            >
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Post Ad</span>
+            </Link>
             <button
               type="button"
               onClick={toggleTheme}
@@ -732,7 +754,13 @@ export function Navbar() {
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
               <Link
                 to="/"
-                onClick={() => setMobileMenuOpen(false)}
+                state={{ explicitNav: true }}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (location.pathname === '/' && typeof window !== 'undefined') {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
                 className="flex items-center gap-2.5"
               >
                 <img
@@ -742,7 +770,7 @@ export function Navbar() {
                   decoding="async"
                   className="h-10 w-auto object-contain"
                 />
-                <span className="font-extrabold text-lg text-slate-900 dark:text-white tracking-tight">
+                <span className="font-display font-extrabold text-lg text-slate-900 dark:text-white tracking-tight">
                   {SITE_NAME}
                 </span>
               </Link>
@@ -795,7 +823,12 @@ export function Navbar() {
                   <Link
                     key={link.path}
                     to={link.path}
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      if (isActive && typeof window !== 'undefined') {
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }
+                    }}
                     className={`px-4 py-3.5 rounded-xl text-base font-medium transition-colors duration-200 ${
                       isActive
                         ? 'text-blue-600 dark:text-blue-400 bg-primary-50 dark:bg-blue-950/60 font-semibold'
@@ -822,6 +855,16 @@ export function Navbar() {
           </div>
 
           <div className="pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-3">
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
+              className="bg-brand-orange hover:bg-orange-700 border-brand-orange text-white"
+              onClick={() => handleMobileNav('/marketplace/create')}
+            >
+              <Plus className="w-4 h-4" />
+              Post Ad Free
+            </Button>
             {canInstall && (
               <Button
                 variant="primary"

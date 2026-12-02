@@ -137,9 +137,10 @@ export function AccommodationCreate() {
         isApproved: isAutoApproved,
         ownerSnapshot: {
           fullName:
-            profile?.fullName || user.displayName || 'LASUEDPLUG Host',
+            profile?.fullName || user.displayName || 'Epe Market Plug Host',
           isVerified: Boolean(profile?.isVerified),
           accountType: resolveAccountType(profile),
+          ...(profile?.campus?.trim() ? { campus: profile.campus.trim() } : {}),
           ...(ownerAvatar &&
           totalImagesChars + ownerAvatar.length <= MAX_DOCUMENT_IMAGE_BYTES
             ? { profilePic: ownerAvatar }
@@ -274,7 +275,7 @@ export function AccommodationCreate() {
               required
               value={generalLocation}
               onChange={(e) => setGeneralLocation(e.target.value)}
-              placeholder="e.g. Near LASUED Gate or Igbogbo, Epe"
+              placeholder="e.g. Near Epe Market, Odomola, or School Gate"
               helperText="Shown publicly on the browse and detail pages."
             />
 

@@ -8,9 +8,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ExternalLink,
+  GraduationCap,
   MapPin,
   MessageCircle,
   Plus,
@@ -21,6 +22,10 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import {
+  getSchoolDisplayLabel,
+  getSchoolShortLabel,
+} from '../../lib/academicData';
 import {
   buildRoommateWhatsAppUrl,
   filterRoommateRequests,
@@ -56,6 +61,7 @@ import {
   resolveSyncStrategy,
 } from '../../lib/syncCache';
 import { useBackgroundSync } from '../../lib/useBackgroundSync';
+import { useSellerSchools } from '../../lib/useSellerSchools';
 import {
   buildRouteKey,
   getSavedRouteViewState,
@@ -82,6 +88,8 @@ import { EmptyState } from '../../components/feedback/EmptyState';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { AccommodationSubNav } from '../../components/accommodation/AccommodationSubNav';
 import { ProductImage } from '../../components/marketplace/ProductImage';
+import { SchoolFilterSelect } from '../../components/marketplace/SchoolFilterSelect';
+import { SortByMySchoolButton } from '../../components/marketplace/SortByMySchoolButton';
 import { ImageUploadGrid } from '../../components/forms/ImageUploadGrid';
 import { LocationPinField } from '../../components/forms/LocationPinField';
 import { SeoHead } from '../../components/seo/SeoHead';
@@ -89,10 +97,13 @@ import { SeoHead } from '../../components/seo/SeoHead';
 interface RoommatesViewState {
   typeFilter: 'all' | RoommateRequestType;
   searchQuery: string;
+  schoolFilter?: string;
+  sortByMySchool?: boolean;
 }
 
 interface RoommateRequestCardProps {
   request: RoommateRequest;
+  sellerSchool?: string;
   priority: boolean;
   onOpen: (req: RoommateRequest) => void;
   onShare: (req: RoommateRequest, e: MouseEvent<HTMLButtonElement>) => void;
@@ -100,13 +111,17 @@ interface RoommateRequestCardProps {
 
 const RoommateRequestCard = memo(function RoommateRequestCard({
   request: req,
+  sellerSchool,
   priority,
   onOpen,
   onShare,
 }: RoommateRequestCardProps) {
   const typeLabel = getRoommateTypeLabel(req.type);
-  const posterName = req.userSnapshot?.fullName || 'LASUEDPLUG Student';
+  const posterName = req.userSnapshot?.fullName || 'Epe Market Plug Student';
   const isVerified = Boolean(req.userSnapshot?.isVerified);
+  const schoolLabel = getSchoolShortLabel(
+    sellerSchool || req.userSnapshot?.campus
+  );
 
   return (
     <Card
@@ -170,7 +185,7 @@ const RoommateRequestCard = memo(function RoommateRequestCard({
 
         <div className="w-full pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 min-w-0">
+            <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 min-w-0">
               <UserAvatar
                 uid={req.userId}
                 src={req.userSnapshot?.profilePic}
@@ -184,7 +199,15 @@ const RoommateRequestCard = memo(function RoommateRequestCard({
                   accountType={req.userSnapshot?.accountType}
                 />
               )}
-            </p>
+              {schoolLabel && (
+                <span
+                  className="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 truncate max-w-[96px]"
+                  title={schoolLabel}
+                >
+                  {schoolLabel}
+                </span>
+              )}
+            </div>
             <p className="text-sm font-bold text-slate-900 dark:text-white tabular-nums">
               {typeof req.budget === 'number' && req.budget > 0
                 ? `${formatNaira(req.budget)} / yr`
@@ -213,20 +236,20 @@ const RoommateRequestCard = memo(function RoommateRequestCard({
 export function Roommates() {
   const navigate = useNavigate();
   const location = useLocation();
-  const navigationType = useNavigationType();
   const [searchParams, setSearchParams] = useSearchParams();
   const routeKey = buildRouteKey(location.pathname, location.search);
   const { user, profile } = useAuth();
+  const userSchool =
+    user && profile?.campus?.trim() ? profile.campus.trim() : '';
   const { showToast } = useToast();
 
-  const restoredView = useMemo(
-    () =>
-      navigationType === 'POP'
-        ? getSavedRouteViewState<RoommatesViewState>(location.key, routeKey)
-        : undefined,
+  const restoredView = useMemo(() => {
+    const navState = location.state as { freshFeed?: boolean } | null;
+    return !navState?.freshFeed
+      ? getSavedRouteViewState<RoommatesViewState>(location.key, routeKey)
+      : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [location.key]
-  );
+  }, [location.key, routeKey]);
 
   const [requests, setRequests] = useState<RoommateRequest[]>(
     () => getFastCache<RoommateRequest[]>('roommates_feed') || []
@@ -242,6 +265,13 @@ export function Roommates() {
   const [searchQuery, setSearchQuery] = useState(
     () => restoredView?.searchQuery ?? ''
   );
+  const [schoolFilter, setSchoolFilter] = useState<string>(
+    () => restoredView?.schoolFilter ?? 'all'
+  );
+  const [sortByMySchool, setSortByMySchool] = useState<boolean>(
+    () => restoredView?.sortByMySchool ?? false
+  );
+  const effectiveSortByMySchool = Boolean(userSchool) && sortByMySchool;
   const [selectedRequest, setSelectedRequest] =
     useState<RoommateRequest | null>(null);
 
@@ -249,8 +279,10 @@ export function Roommates() {
     saveRouteViewState<RoommatesViewState>(location.key, routeKey, {
       typeFilter,
       searchQuery,
+      schoolFilter,
+      sortByMySchool,
     });
-  }, [location.key, routeKey, typeFilter, searchQuery]);
+  }, [location.key, routeKey, typeFilter, searchQuery, schoolFilter, sortByMySchool]);
 
   // Create request modal state
   const [createOpen, setCreateOpen] = useState(false);
@@ -416,10 +448,35 @@ export function Roommates() {
     }
   }, [profile?.phone, whatsappNumber]);
 
-  const filteredRequests = useMemo(
-    () => filterRoommateRequests(requests, typeFilter, searchQuery),
-    [requests, typeFilter, searchQuery]
+  const posterIdsForSchools = useMemo(
+    () => requests.map((r) => r.userId),
+    [requests]
   );
+  const sellerSchoolsByUid = useSellerSchools(posterIdsForSchools);
+
+  const filteredRequests = useMemo(
+    () =>
+      filterRoommateRequests(requests, typeFilter, searchQuery, {
+        schoolFilter,
+        sortByMySchool: effectiveSortByMySchool,
+        userSchool,
+        sellerSchoolsByUid,
+      }),
+    [
+      requests,
+      typeFilter,
+      searchQuery,
+      schoolFilter,
+      effectiveSortByMySchool,
+      userSchool,
+      sellerSchoolsByUid,
+    ]
+  );
+
+  const hasActiveRoommateFilters =
+    typeFilter !== 'all' ||
+    schoolFilter !== 'all' ||
+    Boolean(searchQuery.trim());
 
   const requestedId = searchParams.get('request');
   useEffect(() => {
@@ -560,9 +617,10 @@ export function Roommates() {
         isApproved: isAutoApproved,
         userSnapshot: {
           fullName:
-            profile?.fullName || user.displayName || 'LASUEDPLUG Student',
+            profile?.fullName || user.displayName || 'Epe Market Plug Student',
           isVerified: Boolean(profile?.isVerified),
           accountType: resolveAccountType(profile),
+          ...(profile?.campus?.trim() ? { campus: profile.campus.trim() } : {}),
           ...(profileAvatar &&
           estimatedBytes + profileAvatar.length <= 850_000
             ? { profilePic: profileAvatar }
@@ -598,13 +656,13 @@ export function Roommates() {
         ogTitle={
           selectedRequest
             ? selectedRequest.title
-            : 'Roommate Matching | LASUEDPLUG'
+            : 'Roommate Matching | Epe Market Plug'
         }
         description={
           selectedRequest
             ? selectedRequest.description?.trim() ||
-              `${getRoommateTypeLabel(selectedRequest.type)} in ${selectedRequest.generalLocation} on LASUEDPLUG.`
-            : 'Connect with compatible LASUED & LASU peers to share rent safely around Epe.'
+              `${getRoommateTypeLabel(selectedRequest.type)} in ${selectedRequest.generalLocation} on Epe Market Plug.`
+            : 'Connect with compatible peers across Epe campuses to share rent safely.'
         }
       />
       <AccommodationSubNav
@@ -628,7 +686,7 @@ export function Roommates() {
           Roommate Matching
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Connect with compatible LASUED &amp; LASU peers to share rent safely around Epe.
+          Connect with compatible students across Epe campuses to share rent safely.
         </p>
       </div>
 
@@ -638,7 +696,7 @@ export function Roommates() {
         className="sticky top-14 md:top-16 z-30 -mx-3.5 sm:mx-0 px-3.5 sm:px-0 py-2 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-sm"
       >
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm p-2.5 sm:p-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
             <div className="space-y-1 min-w-0">
               <label
                 htmlFor="roommate-type-filter"
@@ -664,6 +722,13 @@ export function Roommates() {
               </select>
             </div>
 
+            <SchoolFilterSelect
+              id="roommate-school-filter"
+              value={schoolFilter}
+              onChange={setSchoolFilter}
+              label="School"
+            />
+
             <div className="space-y-1 min-w-0">
               <label
                 htmlFor="roommate-search"
@@ -685,6 +750,16 @@ export function Roommates() {
               </div>
             </div>
           </div>
+
+          {userSchool && (
+            <div className="flex items-center justify-between gap-2 pt-2.5">
+              <SortByMySchoolButton
+                school={userSchool}
+                active={effectiveSortByMySchool}
+                onToggle={() => setSortByMySchool((prev) => !prev)}
+              />
+            </div>
+          )}
         </div>
       </section>
 
@@ -699,26 +774,27 @@ export function Roommates() {
         <ErrorState message={error} onRetry={() => void loadRequests()} />
       ) : filteredRequests.length === 0 ? (
         <EmptyState
-          icon={typeFilter !== 'all' || searchQuery.trim() ? SearchX : Users}
+          icon={hasActiveRoommateFilters ? SearchX : Users}
           title={
-            typeFilter !== 'all' || searchQuery.trim()
+            hasActiveRoommateFilters
               ? 'No roommate requests found'
               : 'Nothing here yet'
           }
           description={
-            typeFilter !== 'all' || searchQuery.trim()
+            hasActiveRoommateFilters
               ? 'Try adjusting your search or filter to see more student requests.'
               : 'Be the first to post a roommate request or available room share.'
           }
           actionLabel={
-            typeFilter !== 'all' || searchQuery.trim()
+            hasActiveRoommateFilters
               ? 'Reset Filters'
               : 'Post Roommate Request'
           }
           onAction={
-            typeFilter !== 'all' || searchQuery.trim()
+            hasActiveRoommateFilters
               ? () => {
                   setTypeFilter('all');
+                  setSchoolFilter('all');
                   setSearchQuery('');
                 }
               : handleOpenCreateModal
@@ -730,6 +806,9 @@ export function Roommates() {
             <RoommateRequestCard
               key={req.id || req.title}
               request={req}
+              sellerSchool={
+                sellerSchoolsByUid[req.userId] || req.userSnapshot?.campus
+              }
               priority={index < 3}
               onOpen={handleOpenRoommateDetail}
               onShare={handleShareRoommate}
@@ -863,7 +942,7 @@ export function Roommates() {
                   <p className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 flex items-center gap-1.5 min-w-0 transition-colors">
                     <span className="truncate">
                       {selectedRequest.userSnapshot?.fullName ||
-                        'LASUEDPLUG Student'}
+                        'Epe Market Plug Student'}
                     </span>
                     {selectedRequest.userSnapshot?.isVerified && (
                       <VerifiedBadge
@@ -872,6 +951,18 @@ export function Roommates() {
                       />
                     )}
                   </p>
+                  {(sellerSchoolsByUid[selectedRequest.userId] ||
+                    selectedRequest.userSnapshot?.campus) && (
+                    <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1 truncate">
+                      <GraduationCap className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span className="truncate">
+                        {getSchoolDisplayLabel(
+                          sellerSchoolsByUid[selectedRequest.userId] ||
+                            selectedRequest.userSnapshot?.campus
+                        )}
+                      </span>
+                    </p>
+                  )}
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     View student profile &amp; reviews →
                   </p>
@@ -884,6 +975,13 @@ export function Roommates() {
                 </Badge>
               )}
             </Link>
+
+            <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>
+                Meet in daylight at a public Epe campus gate or faculty area and inspect the room with a friend before paying.
+              </span>
+            </p>
 
             <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
               <a

@@ -13,6 +13,7 @@ import {
   getProductPriceDisplay,
   getServiceLocationLabel,
   hasActiveMarketplaceFilters,
+  prioritizeProductsBySchool,
 } from './marketplaceHelpers';
 import { Product } from '../types';
 
@@ -96,7 +97,7 @@ test('buildProductWhatsAppUrl constructs proper wa.me link with listing message'
   const url = buildProductWhatsAppUrl('08031234567', 'HP Laptop');
   assert.equal(
     url,
-    'https://wa.me/2348031234567?text=Hello%2C%20I%20saw%20your%20listing%20for%20HP%20Laptop%20on%20LASUEDPLUG.%20Is%20it%20still%20available%3F'
+    'https://wa.me/2348031234567?text=Hello%2C%20I%20saw%20your%20listing%20for%20HP%20Laptop%20on%20Epe%20Market%20Plug.%20Is%20it%20still%20available%3F'
   );
 });
 
@@ -182,7 +183,7 @@ test('getProductLocationLabel handles serviceLocation, locationName, and online 
     }),
     'Block B, Room 12'
   );
-  assert.equal(getProductLocationLabel({}), 'LASUED Campus');
+  assert.equal(getProductLocationLabel({}), 'Epe Community');
 });
 
 test('filterProductsByQuery and applyLocalMarketplaceFiltersAndSort filter and sort accurately', () => {
@@ -279,3 +280,137 @@ test('applyLocalMarketplaceFiltersAndSort excludes accommodation listings from m
     ['3']
   );
 });
+
+test('prioritizeProductsBySchool and applyLocalMarketplaceFiltersAndSort surface user school first while preserving sort order and all schools', () => {
+  const schoolProducts: Product[] = [
+    {
+      ...SAMPLE_PRODUCTS[0],
+      id: 'p-lasu-expensive',
+      sellerId: 's-lasu',
+      price: 50000,
+      sellerSnapshot: { fullName: 'LASU Seller', campus: 'LASU' },
+    },
+    {
+      ...SAMPLE_PRODUCTS[1],
+      id: 'p-yaba-mid',
+      sellerId: 's-yaba',
+      price: 15000,
+      sellerSnapshot: { fullName: 'YABATECH Seller', campus: 'YABATECH, Epe Campus' },
+    },
+    {
+      ...SAMPLE_PRODUCTS[1],
+      id: 'p-lasued-via-map',
+      sellerId: 's-lasued',
+      price: 5000,
+      sellerSnapshot: { fullName: 'LASUED Seller' },
+    },
+    {
+      ...SAMPLE_PRODUCTS[0],
+      id: 'p-yaba-cheap',
+      sellerId: 's-yaba-2',
+      price: 3000,
+      sellerSnapshot: { fullName: 'YABATECH Seller 2', campus: 'YABATECH, Epe Campus' },
+    },
+  ];
+
+  const sorted = applyLocalMarketplaceFiltersAndSort(schoolProducts, {
+    sortBy: 'price_asc',
+    sortByMySchool: true,
+    userSchool: 'YABATECH, Epe Campus',
+    sellerSchoolsByUid: { 's-lasued': 'LASUED' },
+  });
+
+  // YABATECH items appear first sorted by price_asc, followed by non-matching items also sorted by price_asc
+  assert.deepEqual(
+    sorted.map((p) => p.id),
+    ['p-yaba-cheap', 'p-yaba-mid', 'p-lasued-via-map', 'p-lasu-expensive']
+  );
+
+  // MOCPED user still prioritizes LASUED sellers via alias normalization
+  const mocpedPrioritized = prioritizeProductsBySchool(
+    schoolProducts,
+    'MOCPED',
+    { 's-lasued': 'LASUED' }
+  );
+  assert.equal(mocpedPrioritized[0].id, 'p-lasued-via-map');
+  assert.equal(mocpedPrioritized.length, 4);
+});
+
+test('applyLocalMarketplaceFiltersAndSort filters by public schoolFilter (including Other) and priceRange', () => {
+  const schoolProducts: Product[] = [
+    {
+      ...SAMPLE_PRODUCTS[1],
+      id: 'p-under-5k',
+      sellerId: 's-lasued',
+      price: 2500,
+      sellerSnapshot: { fullName: 'LASUED Seller', campus: 'LASUED' },
+    },
+    {
+      ...SAMPLE_PRODUCTS[0],
+      id: 'p-mid-yaba',
+      sellerId: 's-yaba',
+      price: 12000,
+      sellerSnapshot: { fullName: 'YABATECH Seller', campus: 'YABATECH, Epe Campus' },
+    },
+    {
+      ...SAMPLE_PRODUCTS[0],
+      id: 'p-above-other',
+      sellerId: 's-other',
+      price: 45000,
+      sellerSnapshot: { fullName: 'Custom School Seller', campus: 'Epe College of Technology' },
+    },
+    {
+      ...SAMPLE_PRODUCTS[2],
+      id: 'p-contact-lasu',
+      sellerId: 's-lasu',
+      sellerSnapshot: { fullName: 'LASU Service', campus: 'LASU' },
+    },
+  ];
+
+  assert.deepEqual(
+    applyLocalMarketplaceFiltersAndSort(schoolProducts, {
+      priceRange: 'under_5k',
+    }).map((p) => p.id),
+    ['p-under-5k']
+  );
+
+  assert.deepEqual(
+    applyLocalMarketplaceFiltersAndSort(schoolProducts, {
+      priceRange: '5k_20k',
+    }).map((p) => p.id),
+    ['p-mid-yaba']
+  );
+
+  assert.deepEqual(
+    applyLocalMarketplaceFiltersAndSort(schoolProducts, {
+      priceRange: 'above_20k',
+    }).map((p) => p.id),
+    ['p-above-other']
+  );
+
+  assert.deepEqual(
+    applyLocalMarketplaceFiltersAndSort(schoolProducts, {
+      priceRange: 'contact',
+    }).map((p) => p.id),
+    ['p-contact-lasu']
+  );
+
+  assert.deepEqual(
+    applyLocalMarketplaceFiltersAndSort(schoolProducts, {
+      schoolFilter: 'YABATECH, Epe Campus',
+    }).map((p) => p.id),
+    ['p-mid-yaba']
+  );
+
+  assert.deepEqual(
+    applyLocalMarketplaceFiltersAndSort(schoolProducts, {
+      schoolFilter: 'Other',
+    }).map((p) => p.id),
+    ['p-above-other']
+  );
+
+  assert.equal(hasActiveMarketplaceFilters({ schoolFilter: 'LASU' }), true);
+  assert.equal(hasActiveMarketplaceFilters({ priceRange: '5k_20k' }), true);
+});
+
+

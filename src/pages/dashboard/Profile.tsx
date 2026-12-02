@@ -39,10 +39,11 @@ import {
 } from '../../lib/authHelpers';
 import { SUPPORT_LINK } from '../../lib/constants';
 import {
-  CAMPUS_OPTIONS,
   getLevelsForCampus,
   handleCampusCascade,
   isGraduateLevel,
+  isPresetCampus,
+  OTHER_SCHOOL_VALUE,
 } from '../../lib/academicData';
 import { compressImageToBase64, isImageFile } from '../../lib/imageUtils';
 import {
@@ -67,6 +68,11 @@ import { Button } from '../../components/ui/Button';
 import { StarRating } from '../../components/ui/StarRating';
 import { UserAvatar } from '../../components/ui/UserAvatar';
 import { LocationPinField } from '../../components/forms/LocationPinField';
+import {
+  resolveSchoolDropdownValue,
+  resolveSubmittedSchoolValue,
+  SchoolSelector,
+} from '../../components/forms/SchoolSelector';
 import { SeoHead } from '../../components/seo/SeoHead';
 
 interface FieldErrors {
@@ -114,7 +120,8 @@ export function ProfilePage() {
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [campus, setCampus] = useState('');
+  const [selectedSchool, setSelectedSchool] = useState('');
+  const [customSchool, setCustomSchool] = useState('');
   const [department, setDepartment] = useState('');
   const [level, setLevel] = useState('');
   const [businessName, setBusinessName] = useState('');
@@ -163,7 +170,17 @@ export function ProfilePage() {
   useEffect(() => {
     setFullName(profile?.fullName || user?.displayName || '');
     setPhone(profile?.phone || '');
-    setCampus(profile?.campus || '');
+    const storedCampus = (profile?.campus || '').trim();
+    if (!storedCampus) {
+      setSelectedSchool('');
+      setCustomSchool('');
+    } else if (isPresetCampus(storedCampus)) {
+      setSelectedSchool(storedCampus);
+      setCustomSchool('');
+    } else {
+      setSelectedSchool(OTHER_SCHOOL_VALUE);
+      setCustomSchool(storedCampus);
+    }
     setDepartment(profile?.department || '');
     setLevel(profile?.level || '');
     setBusinessName(profile?.businessName || '');
@@ -218,9 +235,14 @@ export function ProfilePage() {
     [profile?.lastPhoneUpdate]
   );
 
-  const campusOptions = useMemo(
-    () => ensureOptionPresent(CAMPUS_OPTIONS, campus),
-    [campus]
+  const campus = useMemo(
+    () => resolveSubmittedSchoolValue(selectedSchool, customSchool),
+    [selectedSchool, customSchool]
+  );
+
+  const dropdownSchoolValue = useMemo(
+    () => resolveSchoolDropdownValue(campus, selectedSchool),
+    [campus, selectedSchool]
   );
 
   const levelOptions = useMemo(() => {
@@ -228,7 +250,7 @@ export function ProfilePage() {
     return ensureOptionPresent(base, level);
   }, [campus, level]);
 
-  const displayName = profile?.fullName || user?.displayName || 'Campus Member';
+  const displayName = profile?.fullName || user?.displayName || 'Community Member';
   const email = profile?.email || user?.email || '';
   const avatarSrc = getUserAvatarUrl(profile);
   const picLock = useMemo(
@@ -252,7 +274,10 @@ export function ProfilePage() {
   );
 
   const allEditableFieldsLocked = isBusinessAccount
-    ? isNameLocked && phoneCooldown.isLocked && isMarketerLocked
+    ? isNameLocked &&
+      phoneCooldown.isLocked &&
+      isMarketerLocked &&
+      isCampusLocked
     : isNameLocked &&
       phoneCooldown.isLocked &&
       isCampusLocked &&
@@ -268,11 +293,17 @@ export function ProfilePage() {
     });
   };
 
-  const handleCampusChange = (nextCampus: string) => {
+  const handleSchoolSelectChange = (nextSelected: string) => {
     if (isCampusLocked) return;
-    const cascaded = handleCampusCascade(nextCampus, level);
-    setCampus(cascaded.campus);
-    if (!isLevelLocked) {
+    setSelectedSchool(nextSelected);
+    if (nextSelected !== OTHER_SCHOOL_VALUE) {
+      setCustomSchool('');
+      const cascaded = handleCampusCascade(nextSelected, level);
+      if (!isLevelLocked) {
+        setLevel(cascaded.level);
+      }
+    } else if (!isLevelLocked && customSchool.trim()) {
+      const cascaded = handleCampusCascade(customSchool.trim(), level);
       setLevel(cascaded.level);
     }
     clearFieldError('campus');
@@ -314,10 +345,13 @@ export function ProfilePage() {
       }
     } else {
       if (!campus.trim()) {
-        errors.campus = 'Please select your campus.';
+        errors.campus =
+          selectedSchool === OTHER_SCHOOL_VALUE
+            ? 'Please enter your school or institution name.'
+            : 'Please select your school or institution.';
       }
       if (!department.trim() || department.trim().length < 2) {
-        errors.department = 'Please enter your department.';
+        errors.department = 'Please enter your department or trade.';
       }
       if (!level.trim()) {
         errors.level = 'Please select your level.';
@@ -339,6 +373,7 @@ export function ProfilePage() {
         accountType,
         ...(isBusinessAccount
           ? {
+              ...(campus ? { campus } : {}),
               businessName,
               openingHours: hasPhysicalShop ? formattedHoursPreview : '',
               openingTimeStart: hasPhysicalShop ? openingTimeStart : '',
@@ -494,7 +529,7 @@ export function ProfilePage() {
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
       <SeoHead
         title="My Profile"
-        description="Manage your LASUEDPLUG profile details, academic or marketer information, and verification status."
+        description="Manage your Epe Market Plug profile details, school or marketer information, and verification status."
         noIndex
       />
       <div className="space-y-1">
@@ -503,8 +538,8 @@ export function ProfilePage() {
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">
           {isBusinessAccount
-            ? 'Manage your marketer brand details, operating hours, shop location, and identity verification.'
-            : 'Manage your personal details and sealed campus academic record.'}
+            ? 'Manage your marketer brand details, operating hours, shop location, school affiliation, and identity verification.'
+            : 'Manage your personal details and sealed school academic record.'}
         </p>
       </div>
 
@@ -692,7 +727,7 @@ export function ProfilePage() {
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Complete all fields below to unlock buying, selling, and messaging on
-            LASUEDPLUG.
+            Epe Market Plug.
           </p>
         </div>
 
@@ -864,6 +899,33 @@ export function ProfilePage() {
                 required
               />
 
+              <SchoolSelector
+                label="School / Campus Community"
+                value={dropdownSchoolValue}
+                customValue={customSchool}
+                disabled={isCampusLocked}
+                onSelectChange={handleSchoolSelectChange}
+                onCustomValueChange={(nextCustom) => {
+                  setCustomSchool(nextCustom);
+                  clearFieldError('campus');
+                }}
+                selectError={
+                  selectedSchool !== OTHER_SCHOOL_VALUE
+                    ? fieldErrors.campus
+                    : undefined
+                }
+                customError={
+                  selectedSchool === OTHER_SCHOOL_VALUE
+                    ? fieldErrors.campus
+                    : undefined
+                }
+                helperText={
+                  isCampusLocked
+                    ? 'School affiliation is locked once saved so buyers from your school can prioritize your listings.'
+                    : 'Optional: link your business to a school so students from your school find you first via "Sort by my school".'
+                }
+              />
+
               <div className="space-y-2">
                 <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                   Do you have a physical shop? <span className="text-red-500">*</span>
@@ -988,7 +1050,7 @@ export function ProfilePage() {
                       label="Physical Shop Address"
                       name="shopAddress"
                       type="text"
-                      placeholder="e.g. Shop 12, LASUED Main Gate Complex, Epe"
+                      placeholder="e.g. Shop 12, Epe Main Market Complex, Epe"
                       value={shopAddress}
                       disabled={isMarketerLocked}
                       onChange={(e) => {
@@ -1072,57 +1134,70 @@ export function ProfilePage() {
                 </p>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <Select
-                  label="Campus"
-                  name="campus"
-                  placeholder="Select campus"
-                  options={campusOptions}
-                  value={campus}
+              <div className="space-y-4">
+                <SchoolSelector
+                  label="School / Institution"
+                  value={dropdownSchoolValue}
+                  customValue={customSchool}
                   disabled={isCampusLocked}
-                  onChange={(e) => handleCampusChange(e.target.value)}
-                  error={fieldErrors.campus}
-                  required
-                />
-
-                <Input
-                  label="Department"
-                  name="department"
-                  type="text"
-                  placeholder="e.g. Computer Science Education"
-                  value={department}
-                  disabled={isDepartmentLocked}
-                  onChange={(e) => {
-                    setDepartment(e.target.value);
-                    clearFieldError('department');
+                  onSelectChange={handleSchoolSelectChange}
+                  onCustomValueChange={(nextCustom) => {
+                    setCustomSchool(nextCustom);
+                    clearFieldError('campus');
                   }}
-                  error={fieldErrors.department}
-                  required
-                />
-
-                <Select
-                  label="Level"
-                  name="level"
-                  placeholder={campus ? 'Select level' : 'Select campus first'}
-                  options={levelOptions}
-                  value={level}
-                  disabled={isLevelLocked || !campus}
-                  onChange={(e) => {
-                    setLevel(e.target.value);
-                    clearFieldError('level');
-                  }}
-                  error={fieldErrors.level}
-                  helperText={
-                    hasGraduated
-                      ? 'Graduated — final status forever (no further level upgrades).'
-                      : campus === 'LASUED'
-                        ? 'LASUED: 100L–400L, then Graduate on Admin session rollover.'
-                        : campus === 'LASU'
-                          ? 'LASU: 100L–600L, then Graduate on Admin session rollover.'
-                          : undefined
+                  selectError={
+                    selectedSchool !== OTHER_SCHOOL_VALUE
+                      ? fieldErrors.campus
+                      : undefined
+                  }
+                  customError={
+                    selectedSchool === OTHER_SCHOOL_VALUE
+                      ? fieldErrors.campus
+                      : undefined
                   }
                   required
                 />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Input
+                    label="Department / Trade"
+                    name="department"
+                    type="text"
+                    placeholder="e.g. Computer Science Education"
+                    value={department}
+                    disabled={isDepartmentLocked}
+                    onChange={(e) => {
+                      setDepartment(e.target.value);
+                      clearFieldError('department');
+                    }}
+                    error={fieldErrors.department}
+                    required
+                  />
+
+                  <Select
+                    label="Level"
+                    name="level"
+                    placeholder={campus ? 'Select level' : 'Select school first'}
+                    options={levelOptions}
+                    value={level}
+                    disabled={isLevelLocked || !campus}
+                    onChange={(e) => {
+                      setLevel(e.target.value);
+                      clearFieldError('level');
+                    }}
+                    error={fieldErrors.level}
+                    helperText={
+                      hasGraduated
+                        ? 'Graduated — final status forever (no further level upgrades).'
+                        : campus === 'LASUED'
+                          ? 'LASUED: 100L–400L, then Graduate on Admin session rollover.'
+                          : campus === 'LASU'
+                            ? 'LASU: 100L–600L, then Graduate on Admin session rollover.'
+                            : undefined
+                    }
+                    required
+                  />
+                </div>
               </div>
             </div>
           )}

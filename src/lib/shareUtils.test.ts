@@ -42,7 +42,7 @@ test('buildListingShareMessage builds Temu/Jumia-style share text', () => {
   );
   assert.equal(
     msg,
-    'Check out this Item on LASUEDPLUG: HP EliteBook 840 G5 for ₦180,000 (Negotiable). View details here: https://lasuedplug.com/marketplace/abc123'
+    'Check out this Item on Epe Market Plug: HP EliteBook 840 G5 for ₦180,000 (Negotiable). View details here: https://lasuedplug.com/marketplace/abc123'
   );
 });
 
@@ -77,7 +77,7 @@ test('shareListing uses navigator.share when available and skips toast', async (
   );
   assert.equal(
     sharedPayloads[0].text,
-    'Check out this Accommodation on LASUEDPLUG: Self-Contain near Gate for ₦250,000/year. View details here: https://lasuedplug.com/accommodation/acc1'
+    'Check out this Accommodation on Epe Market Plug: Self-Contain near Gate for ₦250,000/year. View details here: https://lasuedplug.com/accommodation/acc1'
   );
   assert.equal(toasts.length, 0);
 });
@@ -138,7 +138,7 @@ test('shareListing copies full message to clipboard and shows toast when navigat
   assert.equal(outcome, 'copied');
   assert.equal(
     copiedTexts[0],
-    'Check out this Roommate on LASUEDPLUG: Roommate in Igbogbo for Roommate Request. View details here: https://lasuedplug.com/roommates?request=rm1'
+    'Check out this Roommate on Epe Market Plug: Roommate in Igbogbo for Roommate Request. View details here: https://lasuedplug.com/roommates?request=rm1'
   );
   assert.deepEqual(toasts, [
     { message: 'Link copied to clipboard!', type: 'success' },

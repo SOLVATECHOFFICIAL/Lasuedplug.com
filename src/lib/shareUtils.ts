@@ -85,9 +85,9 @@ export function buildListingShareMessage(
   url: string
 ): string {
   const safeType = type.trim() || 'Listing';
-  const safeTitle = title.trim() || 'Campus Listing';
+  const safeTitle = title.trim() || 'Epe Market Listing';
   const safePrice = priceText.trim() || 'Contact for Price';
-  return `Check out this ${safeType} on LASUEDPLUG: ${safeTitle} for ${safePrice}. View details here: ${url}`;
+  return `Check out this ${safeType} on Epe Market Plug: ${safeTitle} for ${safePrice}. View details here: ${url}`;
 }
 
 export async function shareListing(
