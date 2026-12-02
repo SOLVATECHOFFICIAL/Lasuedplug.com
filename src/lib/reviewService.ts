@@ -35,7 +35,7 @@ function mapReviewError(err: unknown, fallback: string): Error {
   }
   if (firestoreErr?.code === 'permission-denied') {
     return new Error(
-      'Permission denied while saving review. Make sure you are signed in and Firestore rules are deployed.'
+      'Permission denied while saving review. Make sure you are signed in and try again.'
     );
   }
   if (err instanceof Error && err.message) {
@@ -101,7 +101,7 @@ export async function submitReview(
   comment: string
 ): Promise<{ review: Review } & ReviewStats> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
 
   const cleanTargetId = targetId.trim();

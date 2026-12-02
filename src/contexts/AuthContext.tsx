@@ -340,7 +340,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       campus?: string
     ): Promise<SignUpResult> => {
       if (!auth || !db) {
-        throw new Error('Firebase is not configured. Check .env.local.');
+        throw new Error('Service is temporarily unavailable. Please try again later.');
       }
       const trimmedEmail = email.trim().toLowerCase();
       const trimmedName = fullName?.trim() || '';
@@ -492,7 +492,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (email: string, password: string): Promise<{ emailVerified: boolean }> => {
       if (!auth) {
-        throw new Error('Firebase is not configured. Check .env.local.');
+        throw new Error('Service is temporarily unavailable. Please try again later.');
       }
       const normalizedEmail = email.trim().toLowerCase();
       const credential = await signInWithEmailAndPassword(
@@ -666,14 +666,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           PHONE_UPDATE_COOLDOWN_DAYS
         );
         if (phoneCooldown.isLocked) {
-          const untilDate = phoneCooldown.nextAvailableDate
-            ? phoneCooldown.nextAvailableDate.toLocaleDateString('en-NG', {
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric',
-              })
-            : `${phoneCooldown.remainingDays} day(s)`;
-          throw new Error(`Phone locked until ${untilDate}.`);
+          throw new Error(
+            'Phone number cannot be updated right now. Please try again later.'
+          );
         }
       }
 

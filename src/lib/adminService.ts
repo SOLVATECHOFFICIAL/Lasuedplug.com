@@ -79,7 +79,7 @@ function mapAdminError(err: unknown, fallback: string): Error {
   }
   if (firestoreErr?.code === 'permission-denied') {
     return new Error(
-      'Admin permissions required. Verify your account has admin privileges and Firestore rules are deployed.'
+      'Admin permissions required. Verify your account has admin privileges.'
     );
   }
   if (err instanceof Error && err.message) {
@@ -457,7 +457,7 @@ export async function fetchPendingApprovals(): Promise<PendingAdminItem[]> {
  */
 export async function approvePendingItem(item: PendingAdminItem): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!item.id) {
     throw new Error('Listing ID is missing.');
@@ -525,7 +525,7 @@ export async function approvePendingItem(item: PendingAdminItem): Promise<void> 
  */
 export async function rejectPendingItem(item: PendingAdminItem): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!item.id) {
     throw new Error('Listing ID is missing.');
@@ -665,7 +665,7 @@ const USER_LISTING_COLLECTIONS: ReadonlyArray<{
  */
 export async function hideAllUserListings(uid: string): Promise<number> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   const cleanUid = uid.trim();
   if (!cleanUid) {
@@ -748,7 +748,7 @@ export async function updateUserAccountStatus(
   nextStatus: 'active' | 'suspended'
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   const cleanUid = uid.trim();
   if (!cleanUid) {
@@ -779,7 +779,7 @@ export async function updateUserAccountStatus(
 
 export async function banUserAccount(uid: string): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   const cleanUid = uid.trim();
   if (!cleanUid) {
@@ -810,7 +810,7 @@ export async function updateUserAccountTypeAdmin(
   nextAccountType: AccountType
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   const cleanUid = uid.trim();
   if (!cleanUid) {
@@ -925,7 +925,7 @@ export async function updateUserProfileAdmin(
   input: AdminOverrideUserInput
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   const cleanUid = uid.trim();
   if (!cleanUid) {
@@ -1129,7 +1129,7 @@ export async function promoteAllStudentsByOneSession(
   adminEmail?: string | null
 ): Promise<AcademicSessionRolloverResult> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
 
   try {
@@ -1348,7 +1348,7 @@ export async function getEnrichedOpenReports(): Promise<EnrichedReport[]> {
  */
 export async function dismissReport(reportId: string): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!reportId.trim()) {
     throw new Error('Report ID is missing.');
@@ -1370,7 +1370,7 @@ export async function deleteReportTargetAndResolve(
   report: Report
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!report.id) {
     throw new Error('Report ID is missing.');
@@ -1426,7 +1426,7 @@ export async function suspendReportedUserAndResolve(
   offenderId: string
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!reportId.trim()) {
     throw new Error('Report ID is missing.');
@@ -1454,7 +1454,7 @@ export async function banReportedUserAndResolve(
   offenderId: string
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!reportId.trim()) {
     throw new Error('Report ID is missing.');
@@ -1480,7 +1480,7 @@ export async function submitReport(input: {
   reason: string;
 }): Promise<string> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   const trimmedReason = input.reason.trim();
   if (!trimmedReason || trimmedReason.length < 5) {

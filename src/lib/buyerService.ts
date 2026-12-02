@@ -143,7 +143,7 @@ export async function toggleFavorite(
   sellerId?: string
 ): Promise<boolean> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   const cleanUser = userId.trim();
   const cleanListing = listingId.trim();

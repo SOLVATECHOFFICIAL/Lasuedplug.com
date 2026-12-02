@@ -28,7 +28,7 @@ function mapVerificationError(err: unknown, fallback: string): Error {
   }
   if (firestoreErr?.code === 'permission-denied') {
     return new Error(
-      'Permission denied. Make sure you are signed in and Firestore rules are deployed.'
+      'Permission denied. Make sure you are signed in and try again.'
     );
   }
   if (err instanceof Error && err.message) {
@@ -72,7 +72,7 @@ export async function submitVerificationRequest(input: {
   documentType?: string;
 }): Promise<VerificationRequest> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
 
   const validationError = validateVerificationInput(input);
@@ -218,7 +218,7 @@ export async function approveVerificationRequest(
   request: VerificationRequest
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!request.id || !request.userId) {
     throw new Error('Verification request ID or user ID is missing.');
@@ -273,7 +273,7 @@ export async function rejectVerificationRequest(
   request: VerificationRequest
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!request.id) {
     throw new Error('Verification request ID is missing.');

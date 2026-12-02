@@ -259,7 +259,7 @@ export async function createAccommodation(
   input: CreateAccommodationInput
 ): Promise<string> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
 
   const colRef = collection(db, 'accommodations');
@@ -458,7 +458,7 @@ export async function createRoommateRequest(
   input: CreateRoommateRequestInput
 ): Promise<string> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
 
   const colRef = collection(db, 'roommate_requests');
@@ -550,7 +550,7 @@ export async function updateAccommodation(
   payload: Record<string, unknown>
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!id.trim()) {
     throw new Error('Accommodation ID is missing.');
@@ -585,7 +585,7 @@ export async function toggleAccommodationStatus(
   isApproved?: boolean
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!id.trim()) {
     throw new Error('Accommodation ID is missing.');
@@ -638,7 +638,7 @@ export async function updateRoommateRequest(
   payload: Record<string, unknown>
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!id.trim()) {
     throw new Error('Roommate request ID is missing.');
@@ -672,7 +672,7 @@ export async function toggleRoommateStatus(
   isApproved?: boolean
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!id.trim()) {
     throw new Error('Roommate request ID is missing.');

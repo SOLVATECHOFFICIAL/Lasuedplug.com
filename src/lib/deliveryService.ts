@@ -133,7 +133,7 @@ export async function saveDeliveryRiderProfile(input: {
   };
 }): Promise<string> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
 
   const riderId = (input.existingRiderId || input.userId).trim();

@@ -165,7 +165,7 @@ export function CreateStore() {
       const totalImagesLength = images.reduce((sum, img) => sum + img.length, 0);
       if (totalImagesLength > 850_000) {
         throw new Error(
-          'Selected photos exceed Firestore document limits. Please use fewer or smaller photos.'
+          'Selected photos are too large together. Please use fewer or smaller photos.'
         );
       }
 

@@ -57,8 +57,8 @@ export function PrivacyPage() {
             </li>
             <li>
               <strong className="text-slate-900 dark:text-white">Verification Documents (ID Cards / Fee Receipts):</strong> Collected
-              exclusively when you request a Verified Student badge so Support can
-              confirm your student status.
+              exclusively when you request a Verified Student badge to confirm
+              your student status.
             </li>
             <li>
               <strong className="text-slate-900 dark:text-white">Listings & Moderation Records:</strong> Listing descriptions,
@@ -89,8 +89,8 @@ export function PrivacyPage() {
           </h2>
           <p>
             ID uploads and verification requests are restricted by strict
-            database security rules so they can only be viewed by the submitting user and
-            authorized Epe Market Plug Support during verification review. They are never
+            access controls so they can only be viewed by the submitting user and
+            authorized reviewers during verification. They are never
             published publicly on listings.
           </p>
         </section>
@@ -100,7 +100,7 @@ export function PrivacyPage() {
             4. Local Caching & Offline Storage
           </h2>
           <p>
-            Epe Market Plug uses progressive web app caching and local Firestore persistence on
+            Epe Market Plug uses progressive web app caching and secure local storage on
             your device so you can browse previously loaded listings quickly even with poor
             mobile network coverage across Epe.
           </p>

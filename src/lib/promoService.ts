@@ -70,7 +70,7 @@ export async function submitPromoRequest(input: {
   note?: string;
 }): Promise<string> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
 
   const colRef = collection(db, 'promo_requests');
@@ -170,7 +170,7 @@ export async function approvePromoRequest(
   adminEmail?: string | null
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!request.id || !request.targetId) {
     throw new Error('Promo request details are incomplete.');

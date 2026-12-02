@@ -618,7 +618,7 @@ export function Roommates() {
       ).length;
       if (estimatedBytes > 850_000) {
         throw new Error(
-          'Compressed photos exceed the 850KB document limit. Please use fewer or smaller photos.'
+          'Selected photos are too large together. Please use fewer or smaller photos.'
         );
       }
 

@@ -314,7 +314,7 @@ export function AdminUsers() {
     try {
       const compressed = await compressImageToBase64(file);
       setEditForm((prev) => ({ ...prev, profilePic: compressed }));
-      showToast('Profile photo compressed and ready to save.', 'info');
+      showToast('Profile photo ready to save.', 'info');
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : 'Failed to process profile image.',

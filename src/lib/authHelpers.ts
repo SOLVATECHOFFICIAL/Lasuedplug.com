@@ -291,13 +291,13 @@ export function formatFirebaseAuthError(error: unknown): string {
 
 export const PHONE_UPDATE_COOLDOWN_DAYS = 7;
 export const ACADEMIC_LOCK_MESSAGE =
-  'Locked forever after saving. Contact Support to request a change.';
+  'Academic details cannot be modified once saved.';
 export const MARKETER_LOCK_MESSAGE =
-  'Shop & brand details are locked forever after saving. Contact Support to request a change.';
+  'Business details cannot be modified once saved.';
 export const ACCOUNT_TYPE_LOCK_MESSAGE =
-  'Account type is chosen once at signup and locked forever. Contact Admin/Support if you need it changed.';
+  'Account type cannot be changed after registration.';
 export const NAME_LOCK_MESSAGE =
-  'Name cannot be changed. Contact Support to request a change.';
+  'Full name cannot be changed once saved.';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -511,12 +511,9 @@ export function getProfilePicLockStatus(
       lockMessage: null,
     };
   }
-  const formattedDate =
-    formatCooldownDate(status.nextAvailableDate) ||
-    `${status.remainingDays} day(s)`;
   return {
     ...status,
-    lockMessage: `🔒 Profile picture locked. You can change it again on ${formattedDate}.`,
+    lockMessage: 'Profile picture updates are temporarily unavailable.',
   };
 }
 

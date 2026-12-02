@@ -33,7 +33,7 @@ function blobToBase64DataUrl(blob: Blob): Promise<string> {
       if (typeof reader.result === 'string') {
         resolve(reader.result);
       } else {
-        reject(new Error('Failed to convert compressed image to Base64.'));
+        reject(new Error('Unable to process the selected image. Please try another photo.'));
       }
     };
     reader.onerror = () =>

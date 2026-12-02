@@ -42,7 +42,7 @@ export async function updateMaintenanceMode(
   updatedBy?: string | null
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check your environment setup.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
 
   const ref = doc(db, PLATFORM_SETTINGS_COLLECTION, GLOBAL_SETTINGS_DOC_ID);
@@ -62,7 +62,7 @@ export async function updateHomeInfiniteLoop(
   updatedBy?: string | null
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check your environment setup.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
 
   const ref = doc(db, PLATFORM_SETTINGS_COLLECTION, GLOBAL_SETTINGS_DOC_ID);
@@ -87,7 +87,7 @@ export async function updatePromoSettings(
   updatedBy?: string | null
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check your environment setup.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
 
   const ref = doc(db, PLATFORM_SETTINGS_COLLECTION, GLOBAL_SETTINGS_DOC_ID);

@@ -216,7 +216,7 @@ export function SignupPage() {
                 ? 'Marketer account: Physical shops set opening/closing hours, address & GPS pin (online marketers can be contacted anytime). Verify identity with NIN, Driver’s License, Voter’s Card, or Passport.'
                 : 'Student account: Choose your school or training centre and verify with your Student ID Card or School Fee Receipt.'}{' '}
               <span className="font-medium text-slate-700 dark:text-slate-200">
-                Choose carefully — this can only be selected once at signup unless Admin changes it for you.
+                Choose carefully — account type cannot be changed after signup.
               </span>
             </p>
           </div>

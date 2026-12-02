@@ -93,7 +93,7 @@ export async function toggleFollowTarget(input: {
   currentlyFollowing: boolean;
 }): Promise<boolean> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   const cleanFollower = input.followerId.trim();
   const cleanTarget = input.targetId.trim();

@@ -42,7 +42,7 @@ function mapStoreFirestoreError(err: unknown, fallbackMessage: string): Error {
   }
   if (firestoreErr?.code === 'permission-denied') {
     return new Error(
-      'Permission denied while saving store. Make sure you are signed in and Firestore rules are deployed.'
+      'Permission denied while saving store. Make sure you are signed in and try again.'
     );
   }
   if (err instanceof Error && err.message) {
@@ -328,7 +328,7 @@ export async function createStore(
   }
 ): Promise<Store> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
 
   const isApproved = storeData.isApproved === true;
@@ -423,7 +423,7 @@ export async function createStore(
 
 export async function deleteStore(storeId: string): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!storeId.trim()) {
     throw new Error('Store ID is missing.');
@@ -450,7 +450,7 @@ export async function updateStore(
   payload: Record<string, unknown>
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!storeId.trim()) {
     throw new Error('Store ID is missing.');
@@ -490,7 +490,7 @@ export async function toggleStoreStatus(
   isApproved?: boolean
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!storeId.trim()) {
     throw new Error('Store ID is missing.');

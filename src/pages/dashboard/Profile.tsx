@@ -15,7 +15,6 @@ import {
   Loader2,
   Lock,
   Mail,
-  MessageCircle,
   Save,
   ShieldCheck,
   Store,
@@ -24,21 +23,16 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import {
-  ACADEMIC_LOCK_MESSAGE,
-  ACCOUNT_TYPE_LOCK_MESSAGE,
   areMarketerProfileFieldsLocked,
   getFieldCooldownStatus,
   getPrimaryRoleLabel,
   getProfilePicLockStatus,
   getUserAvatarUrl,
   isAcademicFieldLocked,
-  MARKETER_LOCK_MESSAGE,
-  NAME_LOCK_MESSAGE,
   parseOpeningHoursRange,
   PHONE_UPDATE_COOLDOWN_DAYS,
   resolveAccountType,
 } from '../../lib/authHelpers';
-import { SUPPORT_LINK } from '../../lib/constants';
 import {
   getLevelsForCampus,
   handleCampusCascade,
@@ -86,15 +80,6 @@ interface FieldErrors {
   openingHours?: string;
   shopAddress?: string;
   gps?: string;
-}
-
-function formatUnlockDate(date: Date | null): string {
-  if (!date) return '';
-  return date.toLocaleDateString('en-NG', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
 }
 
 function ensureOptionPresent(
@@ -430,7 +415,7 @@ export function ProfilePage() {
     try {
       const compressed = await compressImageToBase64(file);
       await updateProfilePicture(compressed);
-      showToast('Profile picture updated! Locked for 7 days.', 'success');
+      showToast('Profile picture updated.', 'success');
     } catch (err) {
       const msg =
         err instanceof Error
@@ -511,7 +496,7 @@ export function ProfilePage() {
       setVerifyImageBase64(null);
       setVerifyImageName('');
       showToast(
-        'Verification request submitted! Support will review your document shortly.',
+        'Verification request submitted. Your document will be reviewed shortly.',
         'success'
       );
     } catch (err) {
@@ -540,8 +525,8 @@ export function ProfilePage() {
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">
           {isBusinessAccount
-            ? 'Manage your marketer brand details, operating hours, shop location, school affiliation, and identity verification.'
-            : 'Manage your personal details and sealed school academic record.'}
+            ? 'Manage your business details, operating hours, shop location, and verification.'
+            : 'Manage your personal and academic details.'}
         </p>
       </div>
 
@@ -564,14 +549,14 @@ export function ProfilePage() {
                 onClick={() => dpFileInputRef.current?.click()}
                 aria-label={
                   picLock.isLocked
-                    ? picLock.lockMessage || 'Profile picture locked'
+                    ? 'Profile picture updates temporarily unavailable'
                     : avatarSrc
                       ? 'Change profile picture'
                       : 'Upload profile picture'
                 }
                 title={
                   picLock.isLocked
-                    ? picLock.lockMessage || 'Profile picture locked'
+                    ? 'Profile picture updates temporarily unavailable'
                     : avatarSrc
                       ? 'Change profile picture'
                       : 'Upload profile picture'
@@ -646,7 +631,7 @@ export function ProfilePage() {
               </div>
               {!isVerified && verificationUiState === 'pending' && (
                 <p className="text-xs text-amber-700 dark:text-amber-400 pt-0.5">
-                  Your verification document is awaiting Support review.
+                  Your verification document is currently under review.
                 </p>
               )}
               {!isVerified && verificationUiState === 'rejected' && (
@@ -697,16 +682,16 @@ export function ProfilePage() {
         </div>
 
         {picLock.isLocked && picLock.lockMessage ? (
-          <div
+          <p
             role="status"
             data-testid="profile-pic-lock-notice"
-            className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-xs sm:text-sm font-medium text-amber-900 dark:text-amber-200"
+            className="text-xs text-slate-500 dark:text-slate-400"
           >
-            <span>{picLock.lockMessage}</span>
-          </div>
+            {picLock.lockMessage}
+          </p>
         ) : (
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Available for both Students and Marketers: upload a clear profile photo (auto-compressed under 100KB). Once updated, you can change it only once a week (7-day lock).
+            Upload a clear profile photo.
           </p>
         )}
 
@@ -723,13 +708,16 @@ export function ProfilePage() {
 
       {/* Edit Profile Form */}
       <Card hoverable={false} className="space-y-6">
-        <div>
+        <div className="space-y-1">
           <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
             Edit Profile Details
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Complete all fields below to unlock buying, selling, and messaging on
             Epe Market Plug.
+          </p>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500">
+            Saved profile details cannot be edited directly. Contact support via the footer if an update is needed.
           </p>
         </div>
 
@@ -754,42 +742,23 @@ export function ProfilePage() {
         )}
 
         <form onSubmit={handleSubmit} noValidate className="space-y-6">
-          {/* Account Type (Locked Forever Once Chosen at Signup) */}
+          {/* Account Type */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">
-                Account Type
-              </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                <Lock className="w-3 h-3" />
-                <span>Locked Forever</span>
-              </span>
-            </div>
+            <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+              Account Type
+            </span>
             <div
               data-testid="locked-account-type-banner"
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300"
+              className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300"
             >
-              <div className="flex items-start gap-2.5">
-                {isBusinessAccount ? (
-                  <Store className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
-                ) : (
-                  <GraduationCap className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0 mt-0.5" />
-                )}
-                <div className="space-y-0.5">
-                  <p className="font-semibold text-slate-900 dark:text-white">
-                    Registered as {isBusinessAccount ? 'Marketer' : 'Student'}
-                  </p>
-                  <p className="text-slate-600 dark:text-slate-400">{ACCOUNT_TYPE_LOCK_MESSAGE}</p>
-                </div>
-              </div>
-              <a
-                href={SUPPORT_LINK}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-primary-600 dark:text-primary-400 hover:underline whitespace-nowrap shrink-0 self-start sm:self-center"
-              >
-                Contact Support
-              </a>
+              {isBusinessAccount ? (
+                <Store className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              ) : (
+                <GraduationCap className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" />
+              )}
+              <span className="font-semibold text-slate-900 dark:text-white">
+                {isBusinessAccount ? 'Marketer' : 'Student'}
+              </span>
             </div>
           </div>
 
@@ -808,11 +777,6 @@ export function ProfilePage() {
                   clearFieldError('fullName');
                 }}
                 error={fieldErrors.fullName}
-                helperText={
-                  isNameLocked
-                    ? NAME_LOCK_MESSAGE
-                    : 'Permanently locked once saved.'
-                }
                 required
               />
             </div>
@@ -829,55 +793,22 @@ export function ProfilePage() {
                 clearFieldError('phone');
               }}
               error={fieldErrors.phone}
-              helperText={
-                phoneCooldown.isLocked
-                  ? `Phone locked until ${formatUnlockDate(phoneCooldown.nextAvailableDate)}.`
-                  : 'Can only be updated once every 7 days.'
-              }
               required
             />
           </div>
 
           {isBusinessAccount ? (
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Building2 className="w-5 h-5 text-primary-600 dark:text-primary-400" />
-                  <h4 className="text-base font-semibold text-slate-900 dark:text-white">
-                    Marketer Details
-                  </h4>
-                </div>
-                {isMarketerLocked && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200">
-                    <Lock className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                    Sealed
-                  </span>
-                )}
+              <div className="flex items-center gap-2">
+                <Building2 className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+                <h4 className="text-base font-semibold text-slate-900 dark:text-white">
+                  Marketer Details
+                </h4>
               </div>
 
-              {isMarketerLocked ? (
-                <div
-                  role="note"
-                  data-testid="marketer-lock-notice"
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <Lock className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" />
-                    <span>{MARKETER_LOCK_MESSAGE}</span>
-                  </div>
-                  <a
-                    href={SUPPORT_LINK}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    <span>Contact Support</span>
-                  </a>
-                </div>
-              ) : (
+              {!isMarketerLocked && (
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Verify your brand name, shop mode, hours, and physical address carefully — marketer profile details lock forever once saved.
+                  Please check your brand name, shop mode, hours, and physical address carefully before saving.
                 </p>
               )}
 
@@ -893,11 +824,6 @@ export function ProfilePage() {
                   clearFieldError('businessName');
                 }}
                 error={fieldErrors.businessName}
-                helperText={
-                  isMarketerLocked
-                    ? 'Permanently locked after saving.'
-                    : 'Locks permanently once saved.'
-                }
                 required
               />
 
@@ -923,8 +849,8 @@ export function ProfilePage() {
                 }
                 helperText={
                   isCampusLocked
-                    ? 'School affiliation is locked once saved so buyers from your school can prioritize your listings.'
-                    : 'Optional: link your business to a school so students from your school find you first via "Sort by my school".'
+                    ? undefined
+                    : 'Optional: link your business to a campus community.'
                 }
               />
 
@@ -1080,7 +1006,7 @@ export function ProfilePage() {
                       label="Physical Shop GPS Pin"
                       helperText={
                         isMarketerLocked
-                          ? 'Shop GPS pin is sealed. Contact Support if your physical shop moved.'
+                          ? undefined
                           : 'Stand at your shop and tap to pin exact GPS coordinates.'
                       }
                       error={fieldErrors.gps}
@@ -1095,44 +1021,16 @@ export function ProfilePage() {
             </div>
           ) : (
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <GraduationCap className="w-5 h-5 text-primary-600 dark:text-primary-400" />
-                  <h4 className="text-base font-semibold text-slate-900 dark:text-white">
-                    Academic Details
-                  </h4>
-                </div>
-                {anyAcademicLocked && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200">
-                    <Lock className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                    Sealed
-                  </span>
-                )}
+              <div className="flex items-center gap-2">
+                <GraduationCap className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+                <h4 className="text-base font-semibold text-slate-900 dark:text-white">
+                  Academic Details
+                </h4>
               </div>
 
-              {anyAcademicLocked ? (
-                <div
-                  role="note"
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <Lock className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" />
-                    <span>{ACADEMIC_LOCK_MESSAGE}</span>
-                  </div>
-                  <a
-                    href={SUPPORT_LINK}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    <span>Contact Support</span>
-                  </a>
-                </div>
-              ) : (
+              {!anyAcademicLocked && (
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Verify your campus, department, and level carefully — academic
-                  fields lock permanently once saved.
+                  Please confirm your school, department, and level carefully before saving.
                 </p>
               )}
 
@@ -1188,15 +1086,7 @@ export function ProfilePage() {
                       clearFieldError('level');
                     }}
                     error={fieldErrors.level}
-                    helperText={
-                      hasGraduated
-                        ? 'Graduated — final status forever (no further level upgrades).'
-                        : campus === 'LASUED'
-                          ? 'LASUED: 100L–400L, then Graduate on Admin session rollover.'
-                          : campus === 'LASU'
-                            ? 'LASU: 100L–600L, then Graduate on Admin session rollover.'
-                            : undefined
-                    }
+                    helperText={hasGraduated ? 'Graduated' : undefined}
                     required
                   />
                 </div>
@@ -1204,14 +1094,7 @@ export function ProfilePage() {
             </div>
           )}
 
-          <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            {allEditableFieldsLocked ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                All permanent fields are sealed. Only your Phone Number and Profile Picture can be updated once every 7 days.
-              </p>
-            ) : (
-              <span />
-            )}
+          <div className="pt-2 flex justify-end">
             <Button
               type="submit"
               variant="primary"
@@ -1342,7 +1225,7 @@ export function ProfilePage() {
                   </div>
                   {verifyImageName && (
                     <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                      Selected &amp; compressed: {verifyImageName}
+                      Selected: {verifyImageName}
                     </p>
                   )}
                 </div>
@@ -1357,7 +1240,7 @@ export function ProfilePage() {
                     <>
                       <Loader2 className="w-7 h-7 animate-spin text-emerald-600 dark:text-emerald-400" />
                       <span className="text-sm font-medium">
-                        Compressing document...
+                        Processing document...
                       </span>
                     </>
                   ) : (
@@ -1369,7 +1252,7 @@ export function ProfilePage() {
                           : `Upload ${verifyDocType || 'Student ID or Fee Receipt'}`}
                       </span>
                       <span className="text-xs text-slate-400 dark:text-slate-500">
-                        JPG or PNG, automatically compressed for fast review
+                        JPG or PNG photo of your document
                       </span>
                     </>
                   )}

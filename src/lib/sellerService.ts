@@ -251,7 +251,7 @@ export async function markSellerListingSoldOne(
   listing: Product
 ): Promise<{ quantity: number; status: Product['status']; isActive: boolean }> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!listing.id) {
     throw new Error('Listing ID is missing.');
@@ -299,7 +299,7 @@ export async function toggleSellerListingActive(
   nextActive: boolean
 ): Promise<{ isActive: boolean; status: Product['status'] }> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!listing.id) {
     throw new Error('Listing ID is missing.');
@@ -340,7 +340,7 @@ export async function toggleSellerListingActive(
 
 export async function deleteSellerListing(productId: string): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!productId.trim()) {
     throw new Error('Listing ID is missing.');
@@ -371,7 +371,7 @@ export async function deleteUnifiedSellerListing(
   collectionName: SellerCollectionName
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!id.trim()) {
     throw new Error('Listing ID is missing.');
@@ -419,7 +419,7 @@ export async function updateSellerListing(
   alertContext?: ListingEditAlertContext
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!productId.trim()) {
     throw new Error('Listing ID is missing.');
@@ -513,7 +513,7 @@ export async function relistUnifiedSellerListing(
   isApproved: boolean
 ): Promise<void> {
   if (!db) {
-    throw new Error('Firebase is not configured. Check .env.local.');
+    throw new Error('Service is temporarily unavailable. Please try again later.');
   }
   if (!item.id) {
     throw new Error('Listing ID is missing.');

@@ -479,10 +479,10 @@ export function AdminSettings() {
         <Card hoverable={false} className="bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 space-y-2">
           <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
             <ShieldAlert className="w-4 h-4 text-primary-600 dark:text-primary-400" aria-hidden="true" />
-            <span>Firestore Security Enforcement</span>
+            <span>Admin Security Enforcement</span>
           </div>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            Settings are stored at <code className="font-mono text-xs bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">platform_settings/global</code> and write-locked exclusively to the verified Admin account.
+            Global platform settings are restricted exclusively to verified Admin accounts.
           </p>
         </Card>
       </div>

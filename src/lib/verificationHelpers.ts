@@ -145,7 +145,7 @@ export function validateVerificationInput(input: {
       : 'Please upload your Student ID card or School Fee receipt.';
   }
   if (!isValidVerificationImageDataUrl(input.idCardImage)) {
-    return 'Uploaded document must be a valid compressed image.';
+    return 'Please upload a valid image document.';
   }
   if (input.idCardImage.length > MAX_ID_CARD_DATA_URL_LENGTH) {
     return 'Document image is too large. Please upload a smaller photo.';

@@ -390,11 +390,9 @@ test('getProfilePicLockStatus enforces 7-day DP lock and constructs lock message
   );
   assert.equal(locked.isLocked, true);
   assert.equal(locked.remainingDays, PROFILE_PIC_COOLDOWN_DAYS - 3);
-  assert.ok(locked.lockMessage);
-  assert.ok(
-    locked.lockMessage.startsWith(
-      '🔒 Profile picture locked. You can change it again on '
-    )
+  assert.equal(
+    locked.lockMessage,
+    'Profile picture updates are temporarily unavailable.'
   );
 
   const unlocked = getProfilePicLockStatus(

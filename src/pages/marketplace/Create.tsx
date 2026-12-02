@@ -382,7 +382,7 @@ export function MarketplaceCreate() {
       return;
     }
     if (!db) {
-      const msg = 'Firebase is not configured. Check .env.local.';
+      const msg = 'Service is temporarily unavailable. Please try again later.';
       setSubmitError(msg);
       showToast(msg, 'error');
       return;
@@ -560,7 +560,7 @@ export function MarketplaceCreate() {
           'This listing appears to have already been submitted. Check your Seller Dashboard to confirm.';
       } else if (code === 'resource-exhausted' || code === 'invalid-argument') {
         msg =
-          'Listing data or photos exceed Firestore limits. Try fewer or smaller photos.';
+          'Listing photos are too large together. Try fewer or smaller photos.';
       }
 
       setSubmitError(msg);
@@ -585,7 +585,7 @@ export function MarketplaceCreate() {
     }
 
     if (!db) {
-      const msg = 'Firebase is not configured. Check .env.local.';
+      const msg = 'Service is temporarily unavailable. Please try again later.';
       setSubmitError(msg);
       showToast(msg, 'error');
       return;

@@ -68,7 +68,7 @@ export function ImageUploadGrid({
       const totalChars = combined.reduce((sum, img) => sum + img.length, 0);
       if (totalChars > maxDocumentBytes) {
         showToast(
-          'Combined images exceed Firestore size limit. Please remove a photo or use smaller images.',
+          'Selected photos are too large together. Please remove a photo or use smaller images.',
           'error'
         );
         return;
@@ -98,7 +98,7 @@ export function ImageUploadGrid({
         >
           {label} <span className="text-red-500 ml-0.5">*</span>{' '}
           <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-            (Min {MIN_LISTING_IMAGES}, Max {maxImages} images, auto-compressed)
+            (Min {MIN_LISTING_IMAGES}, Max {maxImages} images)
           </span>
         </label>
         <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0">

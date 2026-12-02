@@ -33,7 +33,7 @@ export function ForgotPasswordPage() {
     }
 
     if (!auth) {
-      setFormError('Firebase is not configured. Check .env.local.');
+      setFormError('Service is temporarily unavailable. Please try again later.');
       return;
     }
 
