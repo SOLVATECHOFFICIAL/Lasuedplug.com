@@ -1,5 +1,5 @@
 import { Helmet } from 'react-helmet-async';
-import { LOGO_URL, SITE_DOMAIN, SITE_NAME } from '../../lib/constants';
+import { OG_IMAGE_URL, SITE_DOMAIN, SITE_NAME } from '../../lib/constants';
 import {
   buildCanonicalUrl,
   formatMetaDescription,
@@ -28,7 +28,7 @@ export function SeoHead({
   description,
   keywords = DEFAULT_EPE_KEYWORDS,
   url,
-  image = LOGO_URL,
+  image = OG_IMAGE_URL,
   type = 'website',
   noIndex = false,
 }: SeoHeadProps) {
@@ -50,8 +50,9 @@ export function SeoHead({
   const robotsDirective = getRobotsDirective(noIndex);
 
   const rawImage =
-    image && !image.trim().startsWith('data:') ? image.trim() : LOGO_URL;
+    image && !image.trim().startsWith('data:') ? image.trim() : OG_IMAGE_URL;
   const safeImage = rawImage.startsWith('/') ? `${origin}${rawImage}` : rawImage;
+  const isDefaultOgCard = safeImage.includes('/og-image.png');
 
   return (
     <Helmet>
@@ -68,11 +69,19 @@ export function SeoHead({
       <meta property="og:title" content={resolvedOgTitle} />
       <meta property="og:description" content={resolvedDescription} />
       <meta property="og:image" content={safeImage} />
+      {safeImage.startsWith('https://') && (
+        <meta property="og:image:secure_url" content={safeImage} />
+      )}
+      {isDefaultOgCard && <meta property="og:image:type" content="image/png" />}
+      {isDefaultOgCard && <meta property="og:image:width" content="1200" />}
+      {isDefaultOgCard && <meta property="og:image:height" content="630" />}
+      <meta property="og:image:alt" content={resolvedOgTitle} />
       <meta property="og:url" content={resolvedCanonical} />
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={resolvedOgTitle} />
       <meta name="twitter:description" content={resolvedDescription} />
       <meta name="twitter:image" content={safeImage} />
+      <meta name="twitter:image:alt" content={resolvedOgTitle} />
     </Helmet>
   );
 }

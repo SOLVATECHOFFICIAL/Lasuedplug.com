@@ -7,4 +7,4 @@ Disallow: /dashboard
 Disallow: /notifications
 Disallow: /api/
 
-Sitemap: https://epemarketplace.com/sitemap.xml
+Sitemap: https://epemarketplug.vercel.app/sitemap.xml

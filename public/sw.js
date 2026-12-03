@@ -1,4 +1,4 @@
-const CACHE_NAME = 'epemarketplug-static-v9';
+const CACHE_NAME = 'epemarketplug-static-v10';
 const IMAGE_CACHE_NAME = 'epemarketplug-images-v5';
 const MAX_IMAGE_CACHE_ENTRIES = 500;
 
@@ -7,6 +7,7 @@ const APP_SHELL_ASSETS = [
   '/index.html',
   '/manifest.json?v=2',
   '/lasued.png?v=2',
+  '/og-image.png?v=1',
   '/pwa-192x192.png?v=2',
   '/pwa-512x512.png?v=2',
   '/pwa-maskable-512x512.png?v=2',
